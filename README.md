@@ -1,249 +1,117 @@
-# 🛡️ NetVision AI
+# NetVision AI
 
-### DenseNet-Based Network Attack Visualization & Classification Platform
+DenseNet-Based Network Attack Visualization and Classification Platform
 
-**NetVision AI** is a full-stack deep learning platform for **network intrusion detection** that converts network traffic flows from the **CICIDS2017 dataset into RGB images** and classifies them into **8 network traffic categories using DenseNet121 transfer learning**.
+NetVision AI is a deep learning based network intrusion detection project that uses the CICIDS2017 dataset. The project converts network flow features into images and uses DenseNet121 transfer learning to classify network traffic into 8 different categories.
 
-The project combines **deep learning, computer vision, network security, and interactive data visualization** into a single Streamlit-based platform.
+The project also includes a Streamlit dashboard for dataset exploration, image visualization, model training, evaluation and prediction.
 
----
+## Project Overview
 
-## 🎯 Project Overview
+The main steps of the project are:
 
-Traditional Intrusion Detection Systems (IDS) generally analyze network traffic as numerical or statistical features. NetVision AI explores an alternative approach by transforming network flow features into images and applying a computer vision model for classification.
+1. Load the CICIDS2017 dataset
+2. Clean and preprocess the network flow data
+3. Normalize the 78 numerical features
+4. Convert the features into image representations
+5. Resize the images to 224 x 224
+6. Train a DenseNet121 model
+7. Evaluate the trained model
+8. Predict the category of network traffic
+9. Visualize the model results using Grad-CAM
 
-The platform performs the following pipeline:
+## Dataset
 
-1. **Load CICIDS2017 network-flow data**
-2. **Clean and preprocess 78 numerical flow features**
-3. **Normalize the features**
-4. **Convert network-flow features into image representations**
-5. **Resize images to 224×224×3**
-6. **Classify traffic using DenseNet121**
-7. **Evaluate model performance**
-8. **Visualize predictions and model behavior using Grad-CAM**
-9. **Provide an interactive Streamlit dashboard for exploration and prediction**
+The project uses the CICIDS2017 dataset from the Canadian Institute for Cybersecurity.
 
----
+The dataset contains more than 2.8 million network flow records and 78 numerical features generated using CICFlowMeter.
 
-## 🚀 Key Features
+The original attack labels are grouped into 8 categories.
 
-* 📊 **Dataset Explorer** — Explore CICIDS2017 traffic and attack distributions
-* 🖼️ **Flow-to-Image Conversion** — Transform numerical network flows into visual representations
-* 🧠 **DenseNet121 Classification** — Transfer learning using ImageNet-pretrained DenseNet121
-* 📈 **Model Evaluation** — Accuracy, precision, recall, F1-score and confusion matrix
-* 🔥 **Grad-CAM Visualization** — Visualize regions influencing model predictions
-* 🔍 **Traffic Prediction** — Predict the category of a network flow
-* 📉 **Interactive Visualizations** — Plotly, Matplotlib and Seaborn
-* 🌐 **Streamlit Dashboard** — Multi-page interactive interface
+| Category     | Attacks                                              |
+| ------------ | ---------------------------------------------------- |
+| Benign       | Normal traffic                                       |
+| DoS          | Hulk, GoldenEye, Slowloris, Slowhttptest, Heartbleed |
+| DDoS         | Distributed Denial of Service                        |
+| PortScan     | Network port scanning                                |
+| Brute Force  | FTP-Patator, SSH-Patator                             |
+| Web Attack   | SQL Injection, XSS, Web Brute Force                  |
+| Botnet       | Bot-controlled traffic                               |
+| Infiltration | Network infiltration                                 |
 
----
+## Flow to Image Conversion
 
-# 📊 Dataset
+The 78 network flow features are first cleaned and normalized.
 
-NetVision AI uses the **CICIDS2017** dataset developed by the Canadian Institute for Cybersecurity.
+Since 78 values cannot directly form a 9 x 9 representation, 3 additional values are added to make 81 values.
 
-The dataset contains more than **2.8 million network-flow records** collected over multiple days and includes benign traffic as well as several types of attacks.
-
-Each flow contains **78 numerical features** extracted using CICFlowMeter.
-
-### Attack Categories
-
-The original attack labels are consolidated into **8 major categories**:
-
-| Category         | Attacks Included                                     |
-| ---------------- | ---------------------------------------------------- |
-| **Benign**       | Normal network traffic                               |
-| **DoS**          | Hulk, GoldenEye, Slowloris, Slowhttptest, Heartbleed |
-| **DDoS**         | Distributed Denial of Service                        |
-| **PortScan**     | Network port scanning                                |
-| **Brute Force**  | FTP-Patator, SSH-Patator                             |
-| **Web Attack**   | SQL Injection, XSS, Web Brute Force                  |
-| **Botnet**       | Bot-controlled traffic                               |
-| **Infiltration** | Network infiltration traffic                         |
-
-> **Note:** The exact number of records available may vary depending on the preprocessing, cleaning, and balancing steps used in the project.
-
----
-
-# 🏗️ System Architecture
+The conversion process is:
 
 ```text
-                 CICIDS2017 Dataset
-                         │
-                         ▼
-                Data Loading & Cleaning
-                         │
-                         ▼
-               Feature Preprocessing
-                         │
-                         ▼
-                 Feature Normalization
-                         │
-                         ▼
-             78 Network Flow Features
-                         │
-                         ▼
-                  Pad to 81 Values
-                         │
-                         ▼
-                    Reshape 9×9×1
-                         │
-                         ▼
-              Replicate to RGB Channels
-                         │
-                         ▼
-                    9×9×3 Image
-                         │
-                         ▼
-                 Resize to 224×224
-                         │
-                         ▼
-                    DenseNet121
-                  ImageNet Weights
-                         │
-                         ▼
-                Global Average Pooling
-                         │
-                         ▼
-                  Dense + BatchNorm
-                         │
-                         ▼
-                    Dense(256)
-                         │
-                         ▼
-                   Dropout(0.5)
-                         │
-                         ▼
-                    Dense(128)
-                         │
-                         ▼
-                   Dropout(0.3)
-                         │
-                         ▼
-                   Softmax (8 Classes)
-                         │
-                         ▼
-                Attack Classification
-```
-
----
-
-# 🖼️ Flow-to-Image Conversion
-
-The project converts numerical network-flow features into an image representation.
-
-### Conversion Pipeline
-
-```text
-78 Numerical Features
-        │
-        ▼
+78 Features
+     ↓
 Padding
-        │
-        ▼
-81 Values
-        │
-        ▼
-Reshape
-        │
-        ▼
-9 × 9 × 1
-        │
-        ▼
-Replicate Single Channel
-        │
-        ▼
-9 × 9 × 3 RGB
-        │
-        ▼
-OpenCV Resize
-        │
-        ▼
-224 × 224 × 3
+     ↓
+81 Features
+     ↓
+9 x 9 x 1
+     ↓
+Convert to 3 Channels
+     ↓
+9 x 9 x 3
+     ↓
+Resize using OpenCV
+     ↓
+224 x 224 x 3
 ```
 
-The 78 normalized features are padded with 3 additional values to obtain 81 values.
+The resulting image is used as the input for DenseNet121.
 
-These 81 values are reshaped into a **9×9 single-channel representation**. The channel is then replicated to produce a **3-channel RGB image**, making the representation compatible with standard ImageNet-pretrained computer vision models.
+## DenseNet121 Model
 
-Finally, OpenCV is used to resize the image from **9×9×3 to 224×224×3**, which is the input resolution expected by DenseNet121.
+The project uses DenseNet121 with ImageNet pretrained weights.
 
----
-
-# 🧠 Deep Learning Model
-
-NetVision AI uses **DenseNet121** with transfer learning.
-
-### Model Architecture
+The model architecture is:
 
 ```text
-Input
-224 × 224 × 3
-      │
-      ▼
+Input: 224 x 224 x 3
+        ↓
 DenseNet121
-ImageNet Pretrained
-      │
-      ▼
+        ↓
 Global Average Pooling
-      │
-      ▼
+        ↓
 Batch Normalization
-      │
-      ▼
-Dense Layer
-256 Units
-      │
-      ▼
-Dropout
-0.5
-      │
-      ▼
-Dense Layer
-128 Units
-      │
-      ▼
-Dropout
-0.3
-      │
-      ▼
-Dense Layer
-8 Units
-      │
-      ▼
+        ↓
+Dense Layer (256)
+        ↓
+Dropout (0.5)
+        ↓
+Dense Layer (128)
+        ↓
+Dropout (0.3)
+        ↓
+Dense Layer (8)
+        ↓
 Softmax
-      │
-      ▼
-8 Attack Categories
 ```
 
-### Why DenseNet121?
+The final layer contains 8 output classes corresponding to the 8 traffic categories.
 
-DenseNet121 was selected because its dense connectivity allows features learned at earlier layers to be reused by later layers.
+## Technologies Used
 
-Transfer learning from ImageNet provides a strong pretrained feature extractor, reducing the amount of training required compared with training a deep CNN entirely from scratch.
+| Area             | Technology                  |
+| ---------------- | --------------------------- |
+| Language         | Python                      |
+| Deep Learning    | TensorFlow / Keras          |
+| Model            | DenseNet121                 |
+| Image Processing | OpenCV                      |
+| Data Processing  | Pandas, NumPy               |
+| Machine Learning | Scikit-learn                |
+| Dashboard        | Streamlit                   |
+| Visualization    | Plotly, Matplotlib, Seaborn |
+| Dataset          | CICIDS2017                  |
 
----
-
-# 🛠️ Technology Stack
-
-| Component                  | Technology                  |
-| -------------------------- | --------------------------- |
-| Programming Language       | Python                      |
-| Deep Learning              | TensorFlow / Keras          |
-| Model                      | DenseNet121                 |
-| Image Processing           | OpenCV                      |
-| Data Processing            | Pandas, NumPy               |
-| Machine Learning Utilities | Scikit-learn                |
-| Dashboard                  | Streamlit                   |
-| Visualization              | Plotly, Matplotlib, Seaborn |
-| Dataset                    | CICIDS2017                  |
-| Explainability             | Grad-CAM                    |
-
----
-
-# 📁 Project Structure
+## Project Structure
 
 ```text
 Netvison_Ai/
@@ -279,27 +147,18 @@ Netvison_Ai/
 │   └── images/
 │
 └── models/
-    └── saved_models/
 ```
 
-> **Important:** Large datasets, generated images, and trained model files should generally **not be committed directly to GitHub**. Use `.gitignore` for large local files and provide download/preparation instructions instead.
+## Installation
 
----
-
-# ⚙️ Installation
-
-## 1. Clone the Repository
+Clone the repository:
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/Netvison_Ai.git
 cd Netvison_Ai
 ```
 
-Replace `YOUR_USERNAME` with your GitHub username.
-
----
-
-## 2. Create a Virtual Environment
+Create a virtual environment:
 
 ### Windows
 
@@ -315,132 +174,80 @@ python3 -m venv venv
 source venv/bin/activate
 ```
 
----
-
-## 3. Install Dependencies
+Install the required packages:
 
 ```bash
 pip install -r requirements.txt
 ```
 
----
+## Dataset Setup
 
-# 📥 Dataset Setup
+Download the CICIDS2017 dataset and place the CSV files inside:
 
-The project requires the **CICIDS2017 dataset**.
+```text
+data/raw/
+```
 
-### Option 1 — Kaggle
-
-Install the Kaggle API:
+If you are using the Kaggle API, install it using:
 
 ```bash
 pip install kaggle
 ```
 
-Configure your Kaggle API credentials and run:
+Then run:
 
 ```bash
 python scripts/download_dataset.py
 ```
 
-The dataset should be placed inside:
+## Generate Images
 
-```text
-data/raw/
-```
-
-### Option 2 — Manual Download
-
-Download the CICIDS2017 dataset and extract the CSV files into:
-
-```text
-data/raw/
-```
-
----
-
-# 🖼️ Generate Network Images
-
-After placing the dataset in `data/raw/`, run:
+After adding the dataset, run:
 
 ```bash
 python scripts/prepare_images.py
 ```
 
-This performs:
+This will clean the dataset, process the features and generate the network flow images.
 
-```text
-Raw CSV Files
-      ↓
-Data Cleaning
-      ↓
-Feature Selection
-      ↓
-Normalization
-      ↓
-78 → 81 Features
-      ↓
-9×9×1 Representation
-      ↓
-RGB Conversion
-      ↓
-224×224×3 Images
-```
-
-Generated images are stored in:
+The generated images will be stored in:
 
 ```text
 data/images/
 ```
 
----
+## Run the Project
 
-# 🧠 Model Training
-
-Launch the Streamlit application:
+Start the Streamlit application using:
 
 ```bash
 streamlit run app.py
 ```
 
-Open the local Streamlit URL displayed in the terminal.
+The dashboard contains the following pages:
 
-Navigate to:
+* Data Explorer
+* Visualization
+* Model Training
+* Evaluation
+* Prediction
 
-```text
-🧠 Model Training
-```
+## Model Evaluation
 
-to configure and start model training.
-
-The trained model can be saved inside:
-
-```text
-models/
-```
-
----
-
-# 📈 Model Evaluation
-
-The evaluation module provides several performance metrics, including:
+The project can be used to evaluate the trained model using:
 
 * Accuracy
 * Precision
 * Recall
-* F1-score
+* F1 Score
 * Confusion Matrix
 * Classification Report
 
-The project also supports **Grad-CAM visualization** to provide insight into the areas of the generated image that contribute to the model's prediction.
+Grad-CAM is also used to visualize the parts of the generated image that contribute to the model prediction.
 
----
+## Prediction
 
-# 🔍 Prediction
-
-The prediction page allows users to provide network-flow information and obtain a classification result.
-
-The model predicts one of the following:
+The prediction page can be used to classify network traffic into one of the following categories:
 
 ```text
 Benign
@@ -453,141 +260,38 @@ Botnet
 Infiltration
 ```
 
-The prediction interface can display the predicted class along with the model's confidence score.
+## Limitations
 
----
+This project is mainly intended for academic and research purposes.
 
-# 📊 Streamlit Dashboard
+CICIDS2017 is a benchmark dataset, so its traffic may not represent all types of modern real-world network traffic. The image conversion approach also adds an extra representation step before classification.
 
-NetVision AI contains five main dashboard pages:
+## Future Improvements
 
-### 1. 📊 Data Explorer
+Some possible improvements are:
 
-Explore:
+* Real-time network traffic detection
+* Real-time alerts
+* REST API for predictions
+* Docker deployment
+* Cloud deployment
+* Support for additional IDS datasets
+* Model comparison with ResNet and Vision Transformers
+* Hyperparameter optimization
+* GPU based training
 
-* Dataset statistics
-* Feature distributions
-* Attack categories
-* Class imbalance
-* Network-flow characteristics
+## Reference
 
-### 2. 🖼️ Visualization
+Sharafaldin, I., Lashkari, A. H., & Ghorbani, A. A. (2018).
 
-Visualize:
-
-* Original network-flow features
-* Feature transformations
-* Generated images
-* Image representations of network traffic
-
-### 3. 🧠 Model Training
-
-Configure and train the DenseNet121 model.
-
-### 4. 📈 Evaluation
-
-Analyze:
-
-* Classification performance
-* Confusion matrix
-* Precision
-* Recall
-* F1-score
-* Grad-CAM visualizations
-
-### 5. 🔍 Prediction
-
-Perform network-flow classification using the trained model.
-
----
-
-# 🔐 Security Use Case
-
-NetVision AI demonstrates how deep learning can be applied to network security.
-
-Potential applications include:
-
-* Intrusion Detection Systems
-* Network Traffic Classification
-* Security Analytics
-* Anomaly Detection Research
-* Cybersecurity Education
-* Deep Learning-based IDS research
-
-> This project is intended for **academic and research purposes** and should not be considered a production-grade network security system without further validation, testing, and security hardening.
-
----
-
-# 📌 Limitations
-
-Some important limitations of this approach include:
-
-* CICIDS2017 is a benchmark dataset and may not represent modern real-world network traffic.
-* Converting tabular network features into images introduces an additional representation step.
-* Image-based models can require significant computational resources.
-* Class imbalance may affect classification performance.
-* Performance on CICIDS2017 does not necessarily guarantee performance on unseen real-world traffic.
-* The generated image representation does not inherently preserve all semantic relationships between network-flow features.
-
----
-
-# 🔮 Future Improvements
-
-Potential improvements include:
-
-* [ ] Real-time network packet/flow ingestion
-* [ ] Online intrusion detection
-* [ ] Real-time dashboard alerts
-* [ ] Additional IDS datasets such as CIC-IDS2018 and CSE-CIC-IDS2018
-* [ ] Hyperparameter optimization
-* [ ] Model quantization
-* [ ] GPU acceleration
-* [ ] REST API for model inference
-* [ ] Docker deployment
-* [ ] Cloud deployment
-* [ ] Advanced explainable-AI techniques
-* [ ] Comparison with CNN, ResNet and Vision Transformer models
-
----
-
-# 📚 Dataset Reference
-
-**Sharafaldin, I., Lashkari, A. H., & Ghorbani, A. A. (2018).**
-
-> Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization.
+"Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization."
 
 4th International Conference on Information Systems Security and Privacy (ICISSP).
 
----
+## Author
 
-# 📄 License
+Sehajpreet Singh
 
-This project is intended for **academic and educational purposes**.
+B.Tech Computer Science and Engineering
 
-Please refer to the licensing and usage terms of the CICIDS2017 dataset before redistributing the dataset or derived data.
-
----
-
-# 👨‍💻 Author
-
-**Sehajpreet Singh**
-
-B.Tech — Computer Science & Engineering
-
----
-
-## ⭐ Acknowledgements
-
-* Canadian Institute for Cybersecurity for the CICIDS2017 dataset
-* TensorFlow / Keras
-* OpenCV
-* Streamlit
-* Scikit-learn
-* Pandas & NumPy
-* Plotly, Matplotlib & Seaborn
-
----
-
-## ⭐ If You Find This Project Useful
-
-Give the repository a ⭐ on GitHub and feel free to explore, modify, and improve the project.
+ 
