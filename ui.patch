@@ -1,0 +1,435 @@
+diff --git a/.gitignore b/.gitignore
+--- a/.gitignore
++++ b/.gitignore
+@@ -132,0 +133 @@ frontend/node_modules/
++frontend/public/model/
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -250,0 +251,5 @@ cd frontend && npm install && npm run dev
++Live: https://sehajpreet07.github.io/Netvison_Ai/
++
++The React dashboard runs the model in the browser, so it does not need the API.
++Run `python scripts/export_web_model.py` once (needs `tf2onnx` and `onnx`) before starting it locally.
++
+diff --git a/backend/mock_data.py b/backend/mock_data.py
+--- a/backend/mock_data.py
++++ b/backend/mock_data.py
+@@ -73 +73 @@ class MockDataGenerator:
+-            "model_accuracy": 99.82,
++            "model_accuracy": 95.8,
+diff --git a/frontend/index.html b/frontend/index.html
+--- a/frontend/index.html
++++ b/frontend/index.html
+@@ -7 +7 @@
+-    <title>frontend</title>
++    <title>NetVision AI | Intrusion Detection System</title>
+diff --git a/frontend/package.json b/frontend/package.json
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -16,0 +17 @@
++    "onnxruntime-web": "^1.31.1",
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -26 +26 @@ const Navbar = () => {
+-              <span className="text-xl font-bold text-blue-600">Intrusion Detection System</span>
++              <span className="hidden md:inline text-xl font-bold text-blue-600">Intrusion Detection System</span>
+@@ -30,2 +30,2 @@ const Navbar = () => {
+-          <div className="flex items-center space-x-6 text-sm">
+-            <Link to="/home" className={`${isActive('/home') ? 'bg-[#3b82f6] text-white' : 'text-slate-700 hover:text-blue-600'} px-5 py-2 rounded-full font-medium`}>Home</Link>
++          <div className="flex items-center space-x-3 sm:space-x-6 text-xs sm:text-sm">
++            <Link to="/home" className={`${isActive('/home') ? 'bg-[#3b82f6] text-white' : 'text-slate-700 hover:text-blue-600'} px-3 sm:px-5 py-2 rounded-full font-medium`}>Home</Link>
+@@ -110 +110 @@ function App() {
+-    <Router>
++    <Router basename={import.meta.env.BASE_URL}>
+diff --git a/frontend/src/pages/LiveDashboard.jsx b/frontend/src/pages/LiveDashboard.jsx
+--- a/frontend/src/pages/LiveDashboard.jsx
++++ b/frontend/src/pages/LiveDashboard.jsx
+@@ -5,0 +6 @@ import { ComposableMap, Geographies, Geography, Marker } from "react-simple-maps
++import { attackShares, newAttack, nextStats, trafficHistory, trafficPoint } from '../utils/demoFeed';
+@@ -29,4 +30,5 @@ export default function LiveDashboard() {
+-  const [trafficData, setTrafficData] = useState([]);
+-  const [distData, setDistData] = useState([]);
+-  const [stats, setStats] = useState({});
+-  const [attacks, setAttacks] = useState([]);
++  const [trafficData, setTrafficData] = useState(() => trafficHistory());
++  const [distData, setDistData] = useState(() => attackShares());
++  const [stats, setStats] = useState(() => nextStats(0));
++  const [attacks, setAttacks] = useState(() => [newAttack(), newAttack(), newAttack()]);
++  const [accuracy, setAccuracy] = useState(null);
+@@ -35,31 +37,12 @@ export default function LiveDashboard() {
+-    const fetchData = async () => {
+-      try {
+-        const [trafficRes, distRes, statsRes, attacksRes] = await Promise.all([
+-          fetch(`http://${window.location.hostname}:8000/api/traffic-live`),
+-          fetch(`http://${window.location.hostname}:8000/api/attack-distribution`),
+-          fetch(`http://${window.location.hostname}:8000/api/stats`),
+-          fetch(`http://${window.location.hostname}:8000/api/attacks-live`)
+-        ]);
+-        
+-        const tData = await trafficRes.json();
+-        const dData = await distRes.json();
+-        const sData = await statsRes.json();
+-        const aData = await attacksRes.json();
+-        
+-        setTrafficData(tData);
+-        setDistData(dData);
+-        setStats(sData);
+-        
+-        // Append new attacks and keep only the last 10 for the feed
+-        // We'll use the last 5 for the map markers to avoid clutter
+-        setAttacks(prev => {
+-          const newAttacks = [...aData, ...prev];
+-          return newAttacks.slice(0, 10);
+-        });
+-      } catch (e) {
+-        console.error("Failed to fetch data:", e);
+-      }
+-    };
+-    
+-    fetchData();
+-    const interval = setInterval(fetchData, 2000);
++    fetch(`${import.meta.env.BASE_URL}model/metrics.json`)
++      .then((res) => res.json())
++      .then((data) => setAccuracy(data.accuracy))
++      .catch((err) => console.error('Could not load metrics:', err));
++
++    const interval = setInterval(() => {
++      const fresh = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, newAttack);
++      setTrafficData((prev) => [...prev.slice(1), trafficPoint()]);
++      setDistData(attackShares());
++      setStats(nextStats(fresh.length));
++      setAttacks((prev) => [...fresh, ...prev].slice(0, 10));
++    }, 2000);
+@@ -77 +60 @@ export default function LiveDashboard() {
+-        <p className="text-slate-500">Real-time threat monitoring and geographic traffic analysis.</p>
++        <p className="text-slate-500">Threat monitoring view running on simulated traffic. Model accuracy is from the real test set.</p>
+@@ -85 +68 @@ export default function LiveDashboard() {
+-        <StatCard title="Model Accuracy" value={`${stats.model_accuracy || 0}%`} icon={Server} delay={0.4} />
++        <StatCard title="Model Accuracy" value={accuracy ? `${(accuracy * 100).toFixed(1)}%` : '-'} icon={Server} delay={0.4} />
+@@ -100 +83 @@ export default function LiveDashboard() {
+-              LIVE
++              SIMULATED
+@@ -114 +97 @@ export default function LiveDashboard() {
+-                <YAxis stroke="#64748b" fontSize={12} tickFormatter={(val) => `${val/1000}k`} />
++                <YAxis stroke="#64748b" fontSize={12} />
+@@ -178 +161 @@ export default function LiveDashboard() {
+-              GeoIP Tracking Active
++              Simulated
+diff --git a/frontend/src/pages/Login.jsx b/frontend/src/pages/Login.jsx
+--- a/frontend/src/pages/Login.jsx
++++ b/frontend/src/pages/Login.jsx
+@@ -3 +3 @@ import { Mail, Lock } from 'lucide-react';
+-import { Link, useNavigate } from 'react-router-dom';
++import { useNavigate } from 'react-router-dom';
+@@ -20 +20,2 @@ export default function Login() {
+-        <h2 className="text-2xl font-bold text-blue-600 mb-8">Login</h2>
++        <h2 className="text-2xl font-bold text-blue-600 mb-2">Login</h2>
++        <p className="text-sm text-slate-500 mb-6">Demo login. Any email and password will open the dashboard.</p>
+@@ -54,9 +54,0 @@ export default function Login() {
+-
+-        <div className="mt-8">
+-          <p className="text-slate-500 text-sm">
+-            <span className="text-slate-400">—</span> Don't have an account?
+-          </p>
+-          <Link to="/register" className="text-[#17a2b8] hover:text-blue-500 font-medium">
+-            Register
+-          </Link>
+-        </div>
+diff --git a/frontend/src/pages/Predictor.jsx b/frontend/src/pages/Predictor.jsx
+--- a/frontend/src/pages/Predictor.jsx
++++ b/frontend/src/pages/Predictor.jsx
+@@ -1 +1 @@
+-import React, { useState } from 'react';
++import React, { useEffect, useState } from 'react';
+@@ -4,0 +5 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recha
++import { MAX_ROWS, loadPredictor, predictCsv, predictFlow, randomSample } from '../utils/predictor';
+@@ -13,0 +15,9 @@ const FEATURE_NAMES = [
++const SAMPLES = [
++  ['Benign', 'Normal Traffic'],
++  ['DoS', 'DoS'],
++  ['PortScan', 'Port Scan'],
++  ['Brute Force', 'Brute Force'],
++  ['Web Attack', 'Web Attack'],
++  ['Botnet', 'Botnet'],
++];
++
+@@ -17,0 +28,11 @@ export default function Predictor() {
++  const [modelReady, setModelReady] = useState(false);
++  const [error, setError] = useState(null);
++
++  useEffect(() => {
++    loadPredictor()
++      .then(() => setModelReady(true))
++      .catch((err) => {
++        console.error('Model error:', err);
++        setError('Could not load the model. Reload the page and try again.');
++      });
++  }, []);
+@@ -21,0 +43,2 @@ export default function Predictor() {
++  const [sampleLabel, setSampleLabel] = useState(null);
++  const [isPredicting, setIsPredicting] = useState(false);
+@@ -25,0 +49 @@ export default function Predictor() {
++  const [progress, setProgress] = useState(0);
+@@ -29,0 +54 @@ export default function Predictor() {
++    setSampleLabel(null);
+@@ -32,2 +57,3 @@ export default function Predictor() {
+-  const handleManualSubmit = async (e) => {
+-    e.preventDefault();
++  const runPrediction = async (flow) => {
++    setManualPrediction(null);
++    setIsPredicting(true);
+@@ -35,7 +61 @@ export default function Predictor() {
+-      const response = await fetch(`http://${window.location.hostname}:8000/api/predict`, {
+-        method: 'POST',
+-        headers: { 'Content-Type': 'application/json' },
+-        body: JSON.stringify({ features: formData }),
+-      });
+-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+-      setManualPrediction((await response.json()).predicted_class);
++      setManualPrediction(await predictFlow(flow));
+@@ -44 +64,3 @@ export default function Predictor() {
+-      alert('Could not reach the prediction server.');
++      setError('Could not run the model. Reload the page and try again.');
++    } finally {
++      setIsPredicting(false);
+@@ -47,0 +70,18 @@ export default function Predictor() {
++  const handleManualSubmit = (e) => {
++    e.preventDefault();
++    runPrediction(formData);
++  };
++
++  const handleSample = async (label) => {
++    const { Label, ...flow } = await randomSample(label);
++    setSampleLabel(Label);
++    setFormData(flow);
++    runPrediction(flow);
++  };
++
++  const handleClear = () => {
++    setFormData({});
++    setSampleLabel(null);
++    setManualPrediction(null);
++  };
++
+@@ -71,4 +111,2 @@ export default function Predictor() {
+-
+-    const formData = new FormData();
+-    formData.append('file', file);
+-
++    setError(null);
++    setProgress(0);
+@@ -76,10 +114 @@ export default function Predictor() {
+-      const response = await fetch(`http://${window.location.hostname}:8000/api/predict/upload`, {
+-        method: 'POST',
+-        body: formData,
+-      });
+-      const data = await response.json();
+-      if (data.status === 'success') {
+-        setBatchResults(data);
+-      } else {
+-        alert('Error processing file: ' + (data.detail || data.message));
+-      }
++      setBatchResults(await predictCsv(file, (done, total) => setProgress((done / total) * 100)));
+@@ -87,2 +116,2 @@ export default function Predictor() {
+-      console.error("Upload error:", error);
+-      alert('Error uploading file to server.');
++      console.error('Upload error:', error);
++      setError(error.message);
+@@ -99 +128,6 @@ export default function Predictor() {
+-        <p className="text-slate-500">Analyze network flows manually or run batch predictions on entire datasets.</p>
++        <p className="text-slate-500">Analyze network flows manually or run batch predictions on a CSV file.</p>
++        {error ? (
++          <p className="text-red-600 text-sm mt-3" role="alert">{error}</p>
++        ) : !modelReady && (
++          <p className="text-slate-500 text-sm mt-3">Loading the model (about 30 MB, first visit only)...</p>
++        )}
+@@ -134,0 +169,17 @@ export default function Predictor() {
++            <div className="mb-8">
++              <p className="text-sm font-semibold text-slate-600 mb-3">Try a real CICIDS2017 flow the model has not seen:</p>
++              <div className="flex flex-wrap gap-3">
++                {SAMPLES.map(([label, text]) => (
++                  <button
++                    key={label}
++                    type="button"
++                    disabled={!modelReady || isPredicting}
++                    onClick={() => handleSample(label)}
++                    className="px-4 py-2 rounded-full border border-blue-200 text-blue-600 text-sm font-semibold hover:bg-blue-50 transition-colors disabled:opacity-50"
++                  >
++                    {text}
++                  </button>
++                ))}
++              </div>
++            </div>
++
+@@ -139 +190 @@ export default function Predictor() {
+-                    <label className="text-sm font-semibold text-slate-600">{feature}</label>
++                    <label htmlFor={feature} className="text-sm font-semibold text-slate-600">{feature}</label>
+@@ -140,0 +192 @@ export default function Predictor() {
++                      id={feature}
+@@ -143,0 +196 @@ export default function Predictor() {
++                      value={formData[feature] ?? ''}
+@@ -152,3 +205,6 @@ export default function Predictor() {
+-              <div className="mt-10 flex justify-center">
+-                 <button type="submit" className="bg-[#007bff] hover:bg-blue-600 text-white px-10 py-3 rounded-full font-semibold transition-colors shadow-lg shadow-blue-500/30">
+-                   Predict Attack
++              <div className="mt-10 flex justify-center gap-4">
++                 <button type="submit" disabled={!modelReady || isPredicting} className="bg-[#007bff] hover:bg-blue-600 text-white px-10 py-3 rounded-full font-semibold transition-colors shadow-lg shadow-blue-500/30 disabled:opacity-50">
++                   {isPredicting ? 'Predicting...' : 'Predict Attack'}
++                 </button>
++                 <button type="button" onClick={handleClear} className="px-6 py-3 rounded-full font-semibold text-slate-500 hover:text-slate-700">
++                   Clear
+@@ -164 +220 @@ export default function Predictor() {
+-                    manualPrediction === 'Benign' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
++                    manualPrediction.label === 'Benign' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
+@@ -169,3 +225,3 @@ export default function Predictor() {
+-                     {manualPrediction === 'Benign' ? <ShieldCheck className="w-8 h-8 text-green-500" /> : <ShieldAlert className="w-8 h-8 text-red-500" />}
+-                     <p className={`text-3xl font-black ${manualPrediction === 'Benign' ? 'text-green-600' : 'text-red-600'}`}>
+-                        {manualPrediction}
++                     {manualPrediction.label === 'Benign' ? <ShieldCheck className="w-8 h-8 text-green-500" /> : <ShieldAlert className="w-8 h-8 text-red-500" />}
++                     <p className={`text-3xl font-black ${manualPrediction.label === 'Benign' ? 'text-green-600' : 'text-red-600'}`}>
++                        {manualPrediction.label}
+@@ -173,0 +230,4 @@ export default function Predictor() {
++                   <p className="text-sm text-slate-500 mt-2">
++                     {(manualPrediction.confidence * 100).toFixed(1)}% confidence
++                     {sampleLabel && ` | Dataset label: ${sampleLabel}`}
++                   </p>
+@@ -211 +271 @@ export default function Predictor() {
+-                      disabled={isUploading}
++                      disabled={isUploading || !modelReady}
+@@ -220,0 +281 @@ export default function Predictor() {
++                    <p className="text-slate-400 text-sm mt-2">CICIDS2017 columns. The first {MAX_ROWS} flows are analysed, and the file stays on your device.</p>
+@@ -229,6 +290 @@ export default function Predictor() {
+-                  <motion.div 
+-                    initial={{ width: "0%" }}
+-                    animate={{ width: "100%" }}
+-                    transition={{ duration: 3, ease: "linear" }}
+-                    className="h-full bg-blue-500"
+-                  />
++                  <div className="h-full bg-blue-500 transition-all" style={{ width: `${progress}%` }} />
+diff --git a/frontend/vite.config.js b/frontend/vite.config.js
+--- a/frontend/vite.config.js
++++ b/frontend/vite.config.js
+@@ -5,0 +6 @@ export default defineConfig({
++  base: '/Netvison_Ai/',
+diff --git a/frontend/src/utils/demoFeed.js b/frontend/src/utils/demoFeed.js
+new file mode 100644
+--- /dev/null
++++ b/frontend/src/utils/demoFeed.js
+@@ -0,0 +1,58 @@
++// Simulated traffic for the dashboard, the same idea as backend/mock_data.py.
++const rand = (min, max) => min + Math.random() * (max - min);
++const pick = (list) => list[Math.floor(Math.random() * list.length)];
++const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB');
++
++const COUNTRIES = [
++  ['China', '🇨🇳', [104.2, 35.9]],
++  ['Russia', '🇷🇺', [105.3, 61.5]],
++  ['United States', '🇺🇸', [-95.7, 37.1]],
++  ['Brazil', '🇧🇷', [-51.9, -14.2]],
++  ['Germany', '🇩🇪', [10.5, 51.2]],
++  ['India', '🇮🇳', [79, 20.6]],
++  ['South Korea', '🇰🇷', [127.8, 35.9]],
++];
++const ATTACKS = ['DoS', 'PortScan', 'Brute Force', 'Web Attack', 'Botnet'];
++const SHARES = { Benign: 80, DoS: 10, PortScan: 6, 'Brute Force': 2, 'Web Attack': 1, Botnet: 1 };
++
++let nextId = 1;
++let totals = { total_flows: 12480, threats_blocked: 2310 };
++
++export function trafficPoint(time = Date.now()) {
++  const spike = Math.random() < 0.05 ? rand(300, 800) : 0;
++  return { time: clock(time), packets: Math.round(500 + Math.sin(time / 10000) * 200 + rand(-50, 50) + spike) };
++}
++
++export const trafficHistory = (count = 20) =>
++  Array.from({ length: count }, (_, i) => trafficPoint(Date.now() - (count - i) * 2000));
++
++export const attackShares = () =>
++  Object.entries(SHARES).map(([name, value]) => ({ name, value: +(value * rand(0.9, 1.1)).toFixed(1) }));
++
++export function nextStats(newThreats) {
++  totals = {
++    total_flows: totals.total_flows + Math.round(rand(20, 80)),
++    threats_blocked: totals.threats_blocked + newThreats,
++  };
++  return { ...totals, active_connections: Math.round(rand(120, 350)) };
++}
++
++export function newAttack() {
++  const [country, flag, coordinates] = pick(COUNTRIES);
++  return {
++    id: nextId++,
++    timestamp: clock(Date.now()),
++    country,
++    flag,
++    coordinates,
++    ip: `203.0.113.${Math.floor(rand(1, 255))}`, // range reserved for examples
++    type: pick(ATTACKS),
++    severity: pick(['Medium', 'High', 'Critical']),
++  };
++}
+diff --git a/scripts/export_web_model.py b/scripts/export_web_model.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/export_web_model.py
+@@ -0,0 +1,58 @@
++"""Export the trained model and scaler for the browser version of the dashboard."""
++import json
++import os
++import subprocess
++import sys
++import tempfile
++
++import joblib
++import pandas as pd
++
++sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
++import tensorflow as tf
++
++import config
++
++OUT_DIR = os.path.join(config.BASE_DIR, "frontend", "public", "model")
++
++
++def export_model():
++    model = tf.keras.models.load_model(config.MODEL_SAVE_PATH, compile=False)
++    with tempfile.TemporaryDirectory() as tmp:
++        model.export(tmp, verbose=False)
++        subprocess.run(
++            [sys.executable, "-m", "tf2onnx.convert", "--saved-model", tmp,
++             "--output", os.path.join(OUT_DIR, "model.onnx"), "--opset", "17"],
++            check=True,
++        )
++
++
++def export_scaler():
++    quantile, minmax = [step for _, step in joblib.load(config.SCALER_SAVE_PATH).steps]
++    data = {
++        "features": list(joblib.load(config.FEATURE_LIST_PATH)),
++        "classes": config.CLASS_NAMES,
++        "references": quantile.references_.round(8).tolist(),
++        "quantiles": quantile.quantiles_.T.tolist(),
++        "scale": minmax.scale_.tolist(),
++        "min": minmax.min_.tolist(),
++    }
++    with open(os.path.join(OUT_DIR, "scaler.json"), "w") as f:
++        json.dump(data, f, separators=(",", ":"))
++
++
++def export_samples():
++    flows = pd.read_csv(config.SAMPLE_FLOWS_PATH)
++    flows = flows.groupby(config.LABEL_COLUMN).head(10)
++    flows.to_json(os.path.join(OUT_DIR, "samples.json"), orient="records")
++    with open(os.path.join(config.MODEL_DIR, "test_metrics.json")) as f:
++        metrics = json.load(f)
++    with open(os.path.join(OUT_DIR, "metrics.json"), "w") as f:
++        json.dump({"accuracy": metrics["accuracy"]}, f)
++
++
++if __name__ == "__main__":
++    os.makedirs(OUT_DIR, exist_ok=True)
++    export_model()
++    export_scaler()
++    export_samples()
