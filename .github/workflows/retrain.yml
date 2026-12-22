@@ -1,0 +1,43 @@
+name: Retrain model
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/retrain.yml
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Apply pending code changes
+        run: |
+          if [ -f update2.patch ]; then
+            rm -f requirements.txt backend/api_routes.py scripts/generate_mock_csv.py
+            git add -A
+            git apply --unidiff-zero --recount update.patch
+            git apply --unidiff-zero --recount update2.patch
+            rm update.patch update2.patch
+          fi
+      - run: pip install -r requirements.txt
+      - name: Download the public CICIDS2017 sample
+        run: git clone --depth 1 https://github.com/Western-OC2-Lab/Intrusion-Detection-System-Using-Machine-Learning /tmp/ids
+      - name: Train
+        run: |
+          rm -rf data/images data/raw/cs448b_ipasn.csv
+          python scripts/train_model.py /tmp/ids/data/CICIDS2017_sample.csv
+          cat models/test_metrics.json
+      - name: Save the results
+        run: |
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git add -A
+          git commit -m "Retrain model on CICIDS2017 sample"
+          git push
