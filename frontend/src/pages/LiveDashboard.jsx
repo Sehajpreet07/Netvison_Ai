@@ -3,6 +3,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsToolti
 import { Activity, ShieldAlert, Network, Server, Globe2, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ComposableMap, Geographies, Geography, Marker } from "react-simple-maps";
+import { attackShares, newAttack, nextStats, trafficHistory, trafficPoint } from '../utils/demoFeed';
 
 const geoUrl = "https://unpkg.com/world-atlas@2.0.2/countries-110m.json";
 
@@ -26,43 +27,25 @@ const StatCard = ({ title, value, icon: Icon, delay }) => (
 );
 
 export default function LiveDashboard() {
-  const [trafficData, setTrafficData] = useState([]);
-  const [distData, setDistData] = useState([]);
-  const [stats, setStats] = useState({});
-  const [attacks, setAttacks] = useState([]);
+  const [trafficData, setTrafficData] = useState(() => trafficHistory());
+  const [distData, setDistData] = useState(() => attackShares());
+  const [stats, setStats] = useState(() => nextStats(0));
+  const [attacks, setAttacks] = useState(() => [newAttack(), newAttack(), newAttack()]);
+  const [accuracy, setAccuracy] = useState(null);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [trafficRes, distRes, statsRes, attacksRes] = await Promise.all([
-          fetch(`http://${window.location.hostname}:8000/api/traffic-live`),
-          fetch(`http://${window.location.hostname}:8000/api/attack-distribution`),
-          fetch(`http://${window.location.hostname}:8000/api/stats`),
-          fetch(`http://${window.location.hostname}:8000/api/attacks-live`)
-        ]);
-        
-        const tData = await trafficRes.json();
-        const dData = await distRes.json();
-        const sData = await statsRes.json();
-        const aData = await attacksRes.json();
-        
-        setTrafficData(tData);
-        setDistData(dData);
-        setStats(sData);
-        
-        // Append new attacks and keep only the last 10 for the feed
-        // We'll use the last 5 for the map markers to avoid clutter
-        setAttacks(prev => {
-          const newAttacks = [...aData, ...prev];
-          return newAttacks.slice(0, 10);
-        });
-      } catch (e) {
-        console.error("Failed to fetch data:", e);
-      }
-    };
-    
-    fetchData();
-    const interval = setInterval(fetchData, 2000);
+    fetch(`${import.meta.env.BASE_URL}model/metrics.json`)
+      .then((res) => res.json())
+      .then((data) => setAccuracy(data.accuracy))
+      .catch((err) => console.error('Could not load metrics:', err));
+
+    const interval = setInterval(() => {
+      const fresh = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, newAttack);
+      setTrafficData((prev) => [...prev.slice(1), trafficPoint()]);
+      setDistData(attackShares());
+      setStats(nextStats(fresh.length));
+      setAttacks((prev) => [...fresh, ...prev].slice(0, 10));
+    }, 2000);
     return () => clearInterval(interval);
   }, []);
 
@@ -74,7 +57,7 @@ export default function LiveDashboard() {
         className="mb-8"
       >
         <h1 className="text-3xl font-bold mb-2 text-slate-800">Live <span className="text-blue-600">Monitoring System</span></h1>
-        <p className="text-slate-500">Real-time threat monitoring and geographic traffic analysis.</p>
+        <p className="text-slate-500">Threat monitoring view running on simulated traffic. Model accuracy is from the real test set.</p>
       </motion.div>
 
       {/* Stats Row */}
@@ -82,7 +65,7 @@ export default function LiveDashboard() {
         <StatCard title="Total Flows Analysed" value={(stats.total_flows || 0).toLocaleString()} icon={Activity} delay={0.1} />
         <StatCard title="Threats Blocked" value={(stats.threats_blocked || 0).toLocaleString()} icon={ShieldAlert} delay={0.2} />
         <StatCard title="Active Connections" value={(stats.active_connections || 0).toLocaleString()} icon={Network} delay={0.3} />
-        <StatCard title="Model Accuracy" value={`${stats.model_accuracy || 0}%`} icon={Server} delay={0.4} />
+        <StatCard title="Model Accuracy" value={accuracy ? `${(accuracy * 100).toFixed(1)}%` : '-'} icon={Server} delay={0.4} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
@@ -97,7 +80,7 @@ export default function LiveDashboard() {
             <h3 className="text-lg font-bold text-slate-700">Live Network Traffic</h3>
             <span className="flex items-center text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
               <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse mr-2"></span>
-              LIVE
+              SIMULATED
             </span>
           </div>
           <div className="h-[350px] w-full">
@@ -111,7 +94,7 @@ export default function LiveDashboard() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="time" stroke="#64748b" fontSize={12} tickMargin={10} />
-                <YAxis stroke="#64748b" fontSize={12} tickFormatter={(val) => `${val/1000}k`} />
+                <YAxis stroke="#64748b" fontSize={12} />
                 <RechartsTooltip 
                   contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', color: '#1e293b' }}
                   itemStyle={{ color: '#007bff', fontWeight: 'bold' }}
@@ -175,7 +158,7 @@ export default function LiveDashboard() {
             </div>
             <span className="flex items-center text-xs font-semibold text-red-600 bg-red-50 px-3 py-1 rounded-full border border-red-100">
               <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse mr-2"></span>
-              GeoIP Tracking Active
+              Simulated
             </span>
           </div>
           

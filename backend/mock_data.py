@@ -70,7 +70,7 @@ class MockDataGenerator:
             "total_flows": random.randint(2800000, 2900000),
             "threats_blocked": random.randint(450000, 500000),
             "active_connections": random.randint(1200, 3500),
-            "model_accuracy": 99.82,
+            "model_accuracy": 95.8,
             "system_load": f"{random.uniform(15.0, 45.0):.1f}%"
         }
 

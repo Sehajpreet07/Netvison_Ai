@@ -23,12 +23,12 @@ const Navbar = () => {
           <div className="flex items-center">
             <Link to="/home" className="flex items-center space-x-2">
               <Shield className="h-8 w-8 text-green-500" />
-              <span className="text-xl font-bold text-blue-600">Intrusion Detection System</span>
+              <span className="hidden md:inline text-xl font-bold text-blue-600">Intrusion Detection System</span>
             </Link>
           </div>
           
-          <div className="flex items-center space-x-6 text-sm">
-            <Link to="/home" className={`${isActive('/home') ? 'bg-[#3b82f6] text-white' : 'text-slate-700 hover:text-blue-600'} px-5 py-2 rounded-full font-medium`}>Home</Link>
+          <div className="flex items-center space-x-3 sm:space-x-6 text-xs sm:text-sm">
+            <Link to="/home" className={`${isActive('/home') ? 'bg-[#3b82f6] text-white' : 'text-slate-700 hover:text-blue-600'} px-3 sm:px-5 py-2 rounded-full font-medium`}>Home</Link>
             <Link to="/about" className={`${isActive('/about') ? 'text-blue-600 font-semibold' : 'text-slate-700 hover:text-blue-600'}`}>AboutUs</Link>
             <Link to="/predict" className={`${isActive('/predict') ? 'text-blue-600 font-semibold' : 'text-slate-700 hover:text-blue-600'}`}>Predict</Link>
             <Link to="/dashboard" className={`${isActive('/dashboard') ? 'text-blue-600 font-semibold' : 'text-slate-700 hover:text-blue-600'}`}>Dashboard</Link>
@@ -107,7 +107,7 @@ function AppContent() {
 
 function App() {
   return (
-    <Router>
+    <Router basename={import.meta.env.BASE_URL}>
       <AppContent />
     </Router>
   );

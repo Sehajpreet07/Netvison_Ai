@@ -1,6 +1,6 @@
 import React from 'react';
 import { Mail, Lock } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -17,7 +17,8 @@ export default function Login() {
       <div className="hidden md:block w-1/2"></div>
       
       <div className="w-full max-w-md bg-white p-8">
-        <h2 className="text-2xl font-bold text-blue-600 mb-8">Login</h2>
+        <h2 className="text-2xl font-bold text-blue-600 mb-2">Login</h2>
+        <p className="text-sm text-slate-500 mb-6">Demo login. Any email and password will open the dashboard.</p>
         
         <form onSubmit={handleLogin} className="space-y-6">
           <div className="relative border border-slate-300 rounded flex items-center overflow-hidden">
@@ -51,15 +52,6 @@ export default function Login() {
             Login
           </button>
         </form>
-
-        <div className="mt-8">
-          <p className="text-slate-500 text-sm">
-            <span className="text-slate-400">—</span> Don't have an account?
-          </p>
-          <Link to="/register" className="text-[#17a2b8] hover:text-blue-500 font-medium">
-            Register
-          </Link>
-        </div>
       </div>
     </div>
   );

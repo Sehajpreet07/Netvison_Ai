@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UploadCloud, FileSpreadsheet, Activity, ShieldAlert, CheckCircle, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { MAX_ROWS, loadPredictor, predictCsv, predictFlow, randomSample } from '../utils/predictor';
 
 const FEATURE_NAMES = [
   "Fwd Packet Length Max", "Avg Fwd Segment Size", "Subflow Fwd Bytes",
@@ -11,38 +12,77 @@ const FEATURE_NAMES = [
   "Init_Win_bytes_backward", "Packet Length Std", "Fwd IAT Max"
 ];
 
+const SAMPLES = [
+  ['Benign', 'Normal Traffic'],
+  ['DoS', 'DoS'],
+  ['PortScan', 'Port Scan'],
+  ['Brute Force', 'Brute Force'],
+  ['Web Attack', 'Web Attack'],
+  ['Botnet', 'Botnet'],
+];
+
 const COLORS = ['#007bff', '#dc3545', '#ffc107', '#17a2b8', '#6610f2', '#e83e8c', '#28a745'];
 
 export default function Predictor() {
   const [activeTab, setActiveTab] = useState('manual');
+  const [modelReady, setModelReady] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    loadPredictor()
+      .then(() => setModelReady(true))
+      .catch((err) => {
+        console.error('Model error:', err);
+        setError('Could not load the model. Reload the page and try again.');
+      });
+  }, []);
   
   // Manual Tab State
   const [formData, setFormData] = useState({});
   const [manualPrediction, setManualPrediction] = useState(null);
+  const [sampleLabel, setSampleLabel] = useState(null);
+  const [isPredicting, setIsPredicting] = useState(false);
 
   // Batch Upload Tab State
   const [file, setFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [batchResults, setBatchResults] = useState(null);
 
   const handleInputChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    setSampleLabel(null);
   };
 
-  const handleManualSubmit = async (e) => {
-    e.preventDefault();
+  const runPrediction = async (flow) => {
+    setManualPrediction(null);
+    setIsPredicting(true);
     try {
-      const response = await fetch(`http://${window.location.hostname}:8000/api/predict`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ features: formData }),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      setManualPrediction((await response.json()).predicted_class);
+      setManualPrediction(await predictFlow(flow));
     } catch (error) {
       console.error('Prediction error:', error);
-      alert('Could not reach the prediction server.');
+      setError('Could not run the model. Reload the page and try again.');
+    } finally {
+      setIsPredicting(false);
     }
+  };
+
+  const handleManualSubmit = (e) => {
+    e.preventDefault();
+    runPrediction(formData);
+  };
+
+  const handleSample = async (label) => {
+    const { Label, ...flow } = await randomSample(label);
+    setSampleLabel(Label);
+    setFormData(flow);
+    runPrediction(flow);
+  };
+
+  const handleClear = () => {
+    setFormData({});
+    setSampleLabel(null);
+    setManualPrediction(null);
   };
 
   const handleFileChange = (e) => {
@@ -68,24 +108,13 @@ export default function Predictor() {
     if (!file) return;
     setIsUploading(true);
     setBatchResults(null);
-
-    const formData = new FormData();
-    formData.append('file', file);
-
+    setError(null);
+    setProgress(0);
     try {
-      const response = await fetch(`http://${window.location.hostname}:8000/api/predict/upload`, {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await response.json();
-      if (data.status === 'success') {
-        setBatchResults(data);
-      } else {
-        alert('Error processing file: ' + (data.detail || data.message));
-      }
+      setBatchResults(await predictCsv(file, (done, total) => setProgress((done / total) * 100)));
     } catch (error) {
-      console.error("Upload error:", error);
-      alert('Error uploading file to server.');
+      console.error('Upload error:', error);
+      setError(error.message);
     } finally {
       setIsUploading(false);
     }
@@ -96,7 +125,12 @@ export default function Predictor() {
       
       <div className="text-center mb-10">
         <h1 className="text-3xl font-bold text-slate-800 mb-2">Network Threat <span className="text-blue-600">Predictor</span></h1>
-        <p className="text-slate-500">Analyze network flows manually or run batch predictions on entire datasets.</p>
+        <p className="text-slate-500">Analyze network flows manually or run batch predictions on a CSV file.</p>
+        {error ? (
+          <p className="text-red-600 text-sm mt-3" role="alert">{error}</p>
+        ) : !modelReady && (
+          <p className="text-slate-500 text-sm mt-3">Loading the model (about 30 MB, first visit only)...</p>
+        )}
       </div>
 
       <div className="flex justify-center mb-8">
@@ -132,15 +166,34 @@ export default function Predictor() {
               <p className="text-slate-500 text-sm">Please fill the below information for a single network flow.</p>
             </div>
 
+            <div className="mb-8">
+              <p className="text-sm font-semibold text-slate-600 mb-3">Try a real CICIDS2017 flow the model has not seen:</p>
+              <div className="flex flex-wrap gap-3">
+                {SAMPLES.map(([label, text]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={!modelReady || isPredicting}
+                    onClick={() => handleSample(label)}
+                    className="px-4 py-2 rounded-full border border-blue-200 text-blue-600 text-sm font-semibold hover:bg-blue-50 transition-colors disabled:opacity-50"
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <form onSubmit={handleManualSubmit}>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
                 {FEATURE_NAMES.map((feature, idx) => (
                   <div key={idx} className="flex flex-col space-y-2">
-                    <label className="text-sm font-semibold text-slate-600">{feature}</label>
+                    <label htmlFor={feature} className="text-sm font-semibold text-slate-600">{feature}</label>
                     <input
+                      id={feature}
                       type="number"
                       step="any"
                       name={feature}
+                      value={formData[feature] ?? ''}
                       onChange={handleInputChange}
                       placeholder={`Enter value`}
                       className="w-full bg-[#f8fafc] border border-slate-200 rounded px-4 py-2.5 text-sm focus:outline-none focus:border-blue-400 focus:bg-white transition-colors"
@@ -149,9 +202,12 @@ export default function Predictor() {
                 ))}
               </div>
 
-              <div className="mt-10 flex justify-center">
-                 <button type="submit" className="bg-[#007bff] hover:bg-blue-600 text-white px-10 py-3 rounded-full font-semibold transition-colors shadow-lg shadow-blue-500/30">
-                   Predict Attack
+              <div className="mt-10 flex justify-center gap-4">
+                 <button type="submit" disabled={!modelReady || isPredicting} className="bg-[#007bff] hover:bg-blue-600 text-white px-10 py-3 rounded-full font-semibold transition-colors shadow-lg shadow-blue-500/30 disabled:opacity-50">
+                   {isPredicting ? 'Predicting...' : 'Predict Attack'}
+                 </button>
+                 <button type="button" onClick={handleClear} className="px-6 py-3 rounded-full font-semibold text-slate-500 hover:text-slate-700">
+                   Clear
                  </button>
               </div>
             </form>
@@ -161,16 +217,20 @@ export default function Predictor() {
                 <motion.div 
                   initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                   className={`mt-8 p-6 rounded-lg text-center border ${
-                    manualPrediction === 'Benign' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
+                    manualPrediction.label === 'Benign' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'
                   }`}
                 >
                    <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2">Prediction Result</h3>
                    <div className="flex items-center justify-center space-x-3">
-                     {manualPrediction === 'Benign' ? <ShieldCheck className="w-8 h-8 text-green-500" /> : <ShieldAlert className="w-8 h-8 text-red-500" />}
-                     <p className={`text-3xl font-black ${manualPrediction === 'Benign' ? 'text-green-600' : 'text-red-600'}`}>
-                        {manualPrediction}
+                     {manualPrediction.label === 'Benign' ? <ShieldCheck className="w-8 h-8 text-green-500" /> : <ShieldAlert className="w-8 h-8 text-red-500" />}
+                     <p className={`text-3xl font-black ${manualPrediction.label === 'Benign' ? 'text-green-600' : 'text-red-600'}`}>
+                        {manualPrediction.label}
                      </p>
                    </div>
+                   <p className="text-sm text-slate-500 mt-2">
+                     {(manualPrediction.confidence * 100).toFixed(1)}% confidence
+                     {sampleLabel && ` | Dataset label: ${sampleLabel}`}
+                   </p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -208,7 +268,7 @@ export default function Predictor() {
                     <p className="text-slate-500">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
                     <button 
                       onClick={(e) => { e.stopPropagation(); handleUploadSubmit(); }}
-                      disabled={isUploading}
+                      disabled={isUploading || !modelReady}
                       className="mt-6 bg-blue-600 hover:bg-blue-700 text-white px-8 py-2.5 rounded-full font-semibold transition-colors disabled:opacity-50"
                     >
                       {isUploading ? 'Analyzing Dataset...' : 'Start Batch Analysis'}
@@ -218,6 +278,7 @@ export default function Predictor() {
                   <div>
                     <h3 className="text-xl font-bold text-slate-700 mb-2">Upload Dataset</h3>
                     <p className="text-slate-500">Drag and drop your network traffic <span className="font-semibold text-slate-700">.csv</span> file here, or click to browse.</p>
+                    <p className="text-slate-400 text-sm mt-2">CICIDS2017 columns. The first {MAX_ROWS} flows are analysed, and the file stays on your device.</p>
                   </div>
                 )}
               </div>
@@ -226,12 +287,7 @@ export default function Predictor() {
             {isUploading && (
               <div className="mt-8">
                 <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                  <motion.div 
-                    initial={{ width: "0%" }}
-                    animate={{ width: "100%" }}
-                    transition={{ duration: 3, ease: "linear" }}
-                    className="h-full bg-blue-500"
-                  />
+                  <div className="h-full bg-blue-500 transition-all" style={{ width: `${progress}%` }} />
                 </div>
                 <p className="text-center text-sm text-slate-500 mt-2 font-medium animate-pulse">Running DenseNet121 Inference...</p>
               </div>

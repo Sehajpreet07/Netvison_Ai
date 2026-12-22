@@ -248,6 +248,11 @@ python -m uvicorn backend.main:app --port 8000
 cd frontend && npm install && npm run dev
 ```
 
+Live: https://sehajpreet07.github.io/Netvison_Ai/
+
+The React dashboard runs the model in the browser, so it does not need the API.
+Run `python scripts/export_web_model.py` once (needs `tf2onnx` and `onnx`) before starting it locally.
+
 `/api/predict` and `/api/predict/upload` use the trained model. The live traffic
 charts and the attack map show simulated data.
 

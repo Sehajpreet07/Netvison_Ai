@@ -130,5 +130,6 @@ data/raw/combinenew.csv
 # Node/Frontend dependencies
 node_modules/
 frontend/node_modules/
+frontend/public/model/
 dist/
 .DS_Store
