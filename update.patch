@@ -1,0 +1,226 @@
+diff --git a/app.py b/app.py
+--- a/app.py
++++ b/app.py
+@@ -149 +149 @@
+-        <span class="step-text"><strong>Data Ingestion</strong> — Load CICIDS2017 CSV files (2.8M+ network flows across 8 traffic capture days)</span>
++        <span class="step-text"><strong>Data Ingestion</strong> — Load CICIDS2017 CSV files (this build is trained on a 56,661-flow public sample)</span>
+@@ -153 +153 @@
+-        <span class="step-text"><strong>Preprocessing</strong> — Clean, normalize 78 features to [0-255], balance 8 attack classes via stratified sampling</span>
++        <span class="step-text"><strong>Preprocessing</strong> — Clean, drop duplicates, scale the flow features to [0-255], balance 7 traffic classes</span>
+@@ -161 +161 @@
+-        <span class="step-text"><strong>DenseNet121 Classification</strong> — Transfer learning from ImageNet with custom classification head (256→128→8)</span>
++        <span class="step-text"><strong>DenseNet121 Classification</strong> — Transfer learning from ImageNet with custom classification head (256→128→7)</span>
+@@ -245 +245 @@
+-        <div class="feature-title">8-Class Classification</div>
++        <div class="feature-title">7-Class Classification</div>
+@@ -247,2 +247,2 @@
+-            Classifies traffic into Benign, DoS, DDoS, PortScan, Brute Force,
+-            Web Attack, Botnet, and Infiltration categories with high accuracy.
++            Classifies traffic into Benign, DoS (including DDoS), PortScan, Brute Force,
++            Web Attack, Botnet, and Infiltration categories.
+@@ -261,2 +261 @@
+-    "DoS": ("Denial of Service — Hulk, GoldenEye, Slowloris, Slowhttptest, Heartbleed", "🔴"),
+-    "DDoS": ("Distributed Denial of Service attacks from multiple sources", "🟠"),
++    "DoS": ("Denial of Service, including distributed attacks (DDoS)", "🔴"),
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+new file mode 100644
+--- /dev/null
++++ b/backend/requirements.txt
+@@ -0,0 +1,4 @@
++-r ../requirements.txt
++fastapi>=0.110
++uvicorn>=0.29
++python-multipart>=0.0.9
+diff --git a/config.py b/config.py
+--- a/config.py
++++ b/config.py
+@@ -59 +59 @@
+-    "DDoS": "DDoS",
++    "DDoS": "DoS",
+@@ -69,0 +70,4 @@
++    # Names used in the 56k-row public sample
++    "DoS": "DoS",
++    "BruteForce": "Brute Force",
++    "WebAttack": "Web Attack",
+@@ -77 +80,0 @@
+-    "DDoS",
+@@ -107 +110 @@
+-MAX_SAMPLES_PER_CLASS = 6000
++MAX_SAMPLES_PER_CLASS = 1500
+@@ -125,0 +129 @@
++SAMPLE_FLOWS_PATH = os.path.join(PROCESSED_DATA_DIR, "sample_flows.csv")
+diff --git a/frontend/.npmrc b/frontend/.npmrc
+new file mode 100644
+--- /dev/null
++++ b/frontend/.npmrc
+@@ -0,0 +1 @@
++legacy-peer-deps=true
+diff --git a/frontend/src/pages/Predictor.jsx b/frontend/src/pages/Predictor.jsx
+--- a/frontend/src/pages/Predictor.jsx
++++ b/frontend/src/pages/Predictor.jsx
+@@ -32 +32 @@
+-  const handleManualSubmit = (e) => {
++  const handleManualSubmit = async (e) => {
+@@ -34,3 +34,12 @@
+-    // Simulate manual prediction based on random
+-    const types = ["Benign", "Benign", "Benign", "DoS", "PortScan"];
+-    setManualPrediction(types[Math.floor(Math.random() * types.length)]);
++    try {
++      const response = await fetch(`http://${window.location.hostname}:8000/api/predict`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ features: formData }),
++      });
++      if (!response.ok) throw new Error(`HTTP ${response.status}`);
++      setManualPrediction((await response.json()).predicted_class);
++    } catch (error) {
++      console.error('Prediction error:', error);
++      alert('Could not reach the prediction server.');
++    }
+@@ -75 +84 @@
+-        alert('Error processing file: ' + data.message);
++        alert('Error processing file: ' + (data.detail || data.message));
+diff --git "a/pages/2_\360\237\226\274\357\270\217_Visualization.py" "b/pages/2_\360\237\226\274\357\270\217_Visualization.py"
+--- "a/pages/2_\360\237\226\274\357\270\217_Visualization.py"
++++ "b/pages/2_\360\237\226\274\357\270\217_Visualization.py"
+@@ -48 +48 @@
+-    Each network flow in the CICIDS2017 dataset has **78 numerical features** (packet lengths, durations, flag counts, etc.).
++    Each network flow in the CICIDS2017 dataset has **up to 78 numerical features** (packet lengths, durations, flag counts, etc.).
+@@ -53,2 +53,2 @@
+-    | **1. Normalize** | Scale all 78 features to the range [0, 255] using MinMax normalization |
+-    | **2. Pad** | Pad the 78-value vector to 81 values (9×9 grid requires 81 pixels) |
++    | **1. Normalize** | Scale each feature to [0, 255] by its rank in the training data |
++    | **2. Pad** | Pad the feature vector to 81 values (9×9 grid requires 81 pixels) |
+diff --git "a/pages/3_\360\237\247\240_Model_Training.py" "b/pages/3_\360\237\247\240_Model_Training.py"
+--- "a/pages/3_\360\237\247\240_Model_Training.py"
++++ "b/pages/3_\360\237\247\240_Model_Training.py"
+@@ -112 +112 @@
+-    | Output | Dense + Softmax | (8,) | 8-class probability distribution |
++    | Output | Dense + Softmax | (7,) | 7-class probability distribution |
+diff --git "a/pages/5_\360\237\224\215_Prediction.py" "b/pages/5_\360\237\224\215_Prediction.py"
+--- "a/pages/5_\360\237\224\215_Prediction.py"
++++ "b/pages/5_\360\237\224\215_Prediction.py"
+@@ -123,0 +124 @@
++    st.caption("Each preset loads a real CICIDS2017 flow that the model did not see in training.")
+@@ -128 +129 @@
+-            st.session_state["preset"] = "benign"
++            st.session_state["preset"] = "Benign"
+@@ -131 +132 @@
+-            st.session_state["preset"] = "dos"
++            st.session_state["preset"] = "DoS"
+@@ -134 +135 @@
+-            st.session_state["preset"] = "portscan"
++            st.session_state["preset"] = "PortScan"
+@@ -137 +138,8 @@
+-            st.session_state["preset"] = "bruteforce"
++            st.session_state["preset"] = "Brute Force"
++
++    preset = st.session_state.get("preset")
++    if preset:
++        st.info(f"Using a sample flow labelled **{preset}**. The form values above are ignored.")
++        if st.button("Use my own values instead"):
++            st.session_state.pop("preset")
++            st.rerun()
+@@ -156,0 +165,5 @@
++                if preset:
++                    flows = pd.read_csv(config.SAMPLE_FLOWS_PATH)
++                    row = flows[flows[config.LABEL_COLUMN] == preset].sample(1).iloc[0]
++                    feature_vector = row[predictor.feature_cols].to_numpy(dtype=float)
++
+@@ -263 +276 @@
+-                            st.success("✅ **AI Detected the Evasion!** Model robust against mutation.")
++                            st.success("✅ **Prediction unchanged.** The added noise did not fool the model.")
+@@ -271 +284 @@
+-                    "Top Features": str({k: v for k, v in list(input_values.items())[:5] if v != 0}),
++                    "Input": f"{preset} sample" if preset else "Manual values",
+diff --git a/src/data_loader.py b/src/data_loader.py
+--- a/src/data_loader.py
++++ b/src/data_loader.py
+@@ -9 +9 @@
+-  - Consolidating labels to 8 categories
++  - Consolidating labels to 7 categories
+@@ -85 +85 @@
+-      5. Consolidate labels to 8 categories
++      5. Consolidate labels to 7 categories
+diff --git a/src/evaluator.py b/src/evaluator.py
+--- a/src/evaluator.py
++++ b/src/evaluator.py
+@@ -273,17 +273 @@
+-        # Find the last convolutional layer
+-        last_conv_layer = None
+-        for layer in reversed(base_model.layers):
+-            if isinstance(layer, tf.keras.layers.Conv2D):
+-                last_conv_layer = layer
+-                break
+-
+-        if last_conv_layer is None:
+-            return (img_array[0] * 255).astype(np.uint8)
+-
+-        # Create gradient model
+-        grad_model = tf.keras.Model(
+-            inputs=model.input,
+-            outputs=[last_conv_layer.output, model.output],
+-        )
+-
+-        # Compute gradients
++        # Watch the final feature maps, then run the classification head on them
+@@ -291 +275,5 @@
+-            conv_outputs, predictions = grad_model(img_array)
++            conv_outputs = base_model(img_array, training=False)
++            tape.watch(conv_outputs)
++            predictions = conv_outputs
++            for layer in model.layers[1:]:
++                predictions = layer(predictions, training=False)
+diff --git a/src/model.py b/src/model.py
+--- a/src/model.py
++++ b/src/model.py
+@@ -5 +5 @@
+-classification head for 8-class network attack classification.
++classification head for 7-class network attack classification.
+diff --git a/src/preprocessor.py b/src/preprocessor.py
+--- a/src/preprocessor.py
++++ b/src/preprocessor.py
+@@ -13 +13,2 @@
+-from sklearn.preprocessing import MinMaxScaler
++from sklearn.preprocessing import QuantileTransformer, MinMaxScaler
++from sklearn.pipeline import make_pipeline
+@@ -161,6 +162,2 @@
+-    Parameters
+-    ----------
+-    df : pd.DataFrame
+-        Cleaned DataFrame.
+-    max_per_class : int, optional
+-        Max samples per class for balancing.
++    Duplicate flows are removed and the split is made before the scaler is
++    fitted, so nothing from the test set reaches the training step.
+@@ -173,2 +170,5 @@
+-    # Normalize
+-    features, labels, scaler, feature_cols = normalize_features(df)
++    df = df.drop_duplicates().reset_index(drop=True)
++    feature_cols = [c for c in df.columns if c != config.LABEL_COLUMN]
++    df = df.drop_duplicates(subset=feature_cols, keep=False)
++    features = df[feature_cols].values.astype(np.float64)
++    labels = df[config.LABEL_COLUMN].values
+@@ -176,2 +176,2 @@
+-    # Balance
+-    features_bal, labels_bal = balance_classes(features, labels, max_per_class)
++    features, labels = balance_classes(features, labels, max_per_class)
++    X_train, X_test, y_train, y_test = split_data(features, labels)
+@@ -179,2 +179,13 @@
+-    # Split
+-    X_train, X_test, y_train, y_test = split_data(features_bal, labels_bal)
++    # Keep some untouched test flows for the prediction page
++    raw_test = pd.DataFrame(X_test, columns=feature_cols)
++    raw_test[config.LABEL_COLUMN] = y_test
++    raw_test.groupby(config.LABEL_COLUMN).head(20).to_csv(config.SAMPLE_FLOWS_PATH, index=False)
++
++    # Flow features are heavily skewed, so rank-based scaling keeps far more
++    # detail in the 0-255 pixel range than min-max scaling does.
++    scaler = make_pipeline(
++        QuantileTransformer(n_quantiles=500, random_state=config.RANDOM_STATE),
++        MinMaxScaler(feature_range=(0, 255)),
++    )
++    X_train = np.clip(scaler.fit_transform(X_train), 0, 255).astype(np.uint8)
++    X_test = np.clip(scaler.transform(X_test), 0, 255).astype(np.uint8)
+@@ -182 +192,0 @@
+-    # Save artifacts
