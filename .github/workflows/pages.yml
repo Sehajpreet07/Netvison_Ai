@@ -1,0 +1,58 @@
+name: Deploy dashboard
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - frontend/**
+      - models/**
+      - scripts/export_web_model.py
+      - .github/workflows/pages.yml
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply pending changes
+        run: |
+          if [ -f ui.patch ]; then
+            git apply --unidiff-zero --recount --ignore-whitespace ui.patch
+            rm ui.patch
+            (cd frontend && npm install --package-lock-only)
+            git config user.name "$(git log -1 --format=%an)"
+            git config user.email "$(git log -1 --format=%ae)"
+            git add -A
+            git commit -m "Run dashboard predictions in the browser"
+            git push
+          fi
+      - name: Export the model for the browser
+        run: |
+          pip install -r requirements.txt tf2onnx onnx
+          python scripts/export_web_model.py
+      - name: Build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
