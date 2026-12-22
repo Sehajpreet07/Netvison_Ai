@@ -11,7 +11,7 @@ on:
       - .github/workflows/pages.yml
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -29,23 +29,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Add the new version
-        run: |
-          if [ -f netvision_new.zip ]; then
-            cp netvision_new.zip head.npz build_model.py /tmp
-            pip install tensorflow-cpu
-            python /tmp/build_model.py models/densenet121_cicids.h5 /tmp/head.npz /tmp/model.h5
-            git config user.name "$(git log -1 --format=%an)"
-            git config user.email "$(git log -1 --format=%ae)"
-            git push origin HEAD:refs/heads/old-version || true
-            git rm -rq .
-            git checkout HEAD -- .github
-            unzip -qo /tmp/netvision_new.zip
-            cp /tmp/model.h5 models/densenet121_cicids.h5
-            git add -A
-            git commit -qm "Replace the site with the new NetVision interface"
-            git push
-          fi
       - name: Export the model for the browser
         run: |
           pip install -r requirements.txt tf2onnx onnx
