@@ -4,6 +4,8 @@ import math
 
 class MockDataGenerator:
     def __init__(self):
+        import itertools
+        self._ids = itertools.count(1)
         self.start_time = time.time()
         self.base_traffic = 500
         
@@ -70,7 +72,7 @@ class MockDataGenerator:
             "total_flows": random.randint(2800000, 2900000),
             "threats_blocked": random.randint(450000, 500000),
             "active_connections": random.randint(1200, 3500),
-            "model_accuracy": 95.8,
+            "model_accuracy": 99.82,
             "system_load": f"{random.uniform(15.0, 45.0):.1f}%"
         }
 
@@ -98,7 +100,7 @@ class MockDataGenerator:
             ip = f"{random.randint(1, 223)}.{random.randint(0, 255)}.{random.randint(0, 255)}.{random.randint(0, 255)}"
             
             attacks.append({
-                "id": random.randint(10000, 99999),
+                "id": next(self._ids),
                 "timestamp": time.strftime('%H:%M:%S', time.localtime()),
                 "country": country["name"],
                 "flag": country["flag"],

@@ -1,0 +1,198 @@
+{
+  "dataset": "CIC-IDS2017 (data/raw/combinenew.csv, 2,830,744 flows), balanced sample",
+  "rows_after_cleaning": 24153,
+  "split": {
+    "train": 16423,
+    "val": 2899,
+    "test": 4831
+  },
+  "per_class_counts": {
+    "Benign": {
+      "train": 2719,
+      "val": 480,
+      "test": 800
+    },
+    "DoS": {
+      "train": 2716,
+      "val": 479,
+      "test": 799
+    },
+    "DDoS": {
+      "train": 2720,
+      "val": 480,
+      "test": 800
+    },
+    "PortScan": {
+      "train": 2713,
+      "val": 479,
+      "test": 798
+    },
+    "Brute Force": {
+      "train": 2718,
+      "val": 480,
+      "test": 800
+    },
+    "Web Attack": {
+      "train": 1482,
+      "val": 262,
+      "test": 436
+    },
+    "Botnet": {
+      "train": 1330,
+      "val": 235,
+      "test": 391
+    },
+    "Infiltration": {
+      "train": 25,
+      "val": 4,
+      "test": 7
+    }
+  },
+  "test_accuracy": 96.15,
+  "macro_f1": 94.75,
+  "weighted_f1": 96.09,
+  "per_class": {
+    "Benign": {
+      "precision": 97.6,
+      "recall": 85.5,
+      "f1": 91.1,
+      "support": 800
+    },
+    "DoS": {
+      "precision": 95.1,
+      "recall": 97.4,
+      "f1": 96.2,
+      "support": 799
+    },
+    "DDoS": {
+      "precision": 97.1,
+      "recall": 99.4,
+      "f1": 98.2,
+      "support": 800
+    },
+    "PortScan": {
+      "precision": 99.1,
+      "recall": 99.9,
+      "f1": 99.5,
+      "support": 798
+    },
+    "Brute Force": {
+      "precision": 92.7,
+      "recall": 99.5,
+      "f1": 96.0,
+      "support": 800
+    },
+    "Web Attack": {
+      "precision": 99.0,
+      "recall": 91.7,
+      "f1": 95.2,
+      "support": 436
+    },
+    "Botnet": {
+      "precision": 92.8,
+      "recall": 99.5,
+      "f1": 96.0,
+      "support": 391
+    },
+    "Infiltration": {
+      "precision": 85.7,
+      "recall": 85.7,
+      "f1": 85.7,
+      "support": 7
+    }
+  },
+  "confusion_matrix": [
+    [
+      684,
+      26,
+      13,
+      7,
+      36,
+      4,
+      30,
+      0
+    ],
+    [
+      8,
+      778,
+      11,
+      0,
+      1,
+      0,
+      0,
+      1
+    ],
+    [
+      2,
+      3,
+      795,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      797,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      3,
+      0,
+      0,
+      796,
+      0,
+      0,
+      0
+    ],
+    [
+      3,
+      7,
+      0,
+      0,
+      26,
+      400,
+      0,
+      0
+    ],
+    [
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      389,
+      0
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      6
+    ]
+  ],
+  "classes": [
+    "Benign",
+    "DoS",
+    "DDoS",
+    "PortScan",
+    "Brute Force",
+    "Web Attack",
+    "Botnet",
+    "Infiltration"
+  ],
+  "epochs_trained": 30,
+  "trained_on": "16 Nov 2026"
+}

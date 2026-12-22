@@ -1,6 +1,7 @@
 import React from 'react';
-import { Mail, Lock } from 'lucide-react';
+import { Mail, Lock, LogIn } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import FlowGrid from '../ui/FlowGrid';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -12,46 +13,50 @@ export default function Login() {
   };
 
   return (
-    <div className="flex-1 flex items-center justify-end max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-20 relative">
-      {/* Spacer for layout matching */}
-      <div className="hidden md:block w-1/2"></div>
-      
-      <div className="w-full max-w-md bg-white p-8">
-        <h2 className="text-2xl font-bold text-blue-600 mb-2">Login</h2>
-        <p className="text-sm text-slate-500 mb-6">Demo login. Any email and password will open the dashboard.</p>
-        
-        <form onSubmit={handleLogin} className="space-y-6">
-          <div className="relative border border-slate-300 rounded flex items-center overflow-hidden">
-            <div className="px-4 py-3 bg-slate-50 border-r border-slate-300">
-              <Mail className="h-5 w-5 text-slate-500" />
-            </div>
-            <input 
-              type="email" 
-              placeholder="Email Address" 
-              className="flex-1 px-4 py-3 outline-none focus:bg-slate-50"
-              required 
-            />
+    <div className="flex-1 flex items-center max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-16">
+      <div className="panel-ink w-full grid grid-cols-1 md:grid-cols-2 overflow-hidden">
+        {/* Left: visual */}
+        <div className="hidden md:flex flex-col justify-between p-10 bg-ink bg-console-grid border-r-[1.5px] border-fg relative overflow-hidden">
+          <div className="relative">
+            <h2 className="font-display text-3xl font-bold leading-tight mb-3">Welcome back</h2>
+            <p className="text-muted max-w-xs">Sign in to open the live monitoring dashboard.</p>
           </div>
-          
-          <div className="relative border border-slate-300 rounded flex items-center overflow-hidden">
-            <div className="px-4 py-3 bg-slate-50 border-r border-slate-300">
-              <Lock className="h-5 w-5 text-slate-500" />
+          <div className="relative flex justify-center py-8">
+            <div className="relative panel-ink p-3 -rotate-2">
+              <span className="tape" />
+              <FlowGrid name="PortScan" size={200} gap={3} />
             </div>
-            <input 
-              type="password" 
-              placeholder="Enter password" 
-              className="flex-1 px-4 py-3 outline-none focus:bg-slate-50"
-              required 
-            />
           </div>
-          
-          <button 
-            type="submit" 
-            className="w-full bg-[#007bff] hover:bg-blue-600 text-white font-medium py-3 rounded transition-colors"
-          >
-            Login
-          </button>
-        </form>
+          <p className="relative text-xs text-dim">NetVision, Amity University Punjab</p>
+        </div>
+
+        {/* Right: form */}
+        <div className="p-8 md:p-12">
+          <h1 className="font-display text-2xl font-bold mb-1">Login</h1>
+          <p className="text-sm text-muted mb-8">Demo login: any email and password will open the dashboard.</p>
+
+          <form onSubmit={handleLogin} className="space-y-5">
+            <label className="block">
+              <span className="text-sm text-muted">Email address</span>
+              <div className="relative mt-2">
+                <Mail className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input type="email" placeholder="you@example.com" className="field pl-10" required />
+              </div>
+            </label>
+
+            <label className="block">
+              <span className="text-sm text-muted">Password</span>
+              <div className="relative mt-2">
+                <Lock className="w-4 h-4 text-dim absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input type="password" placeholder="Enter password" className="field pl-10" required />
+              </div>
+            </label>
+
+            <button type="submit" className="btn-primary w-full py-3">
+              <LogIn className="w-4 h-4" />Login
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );

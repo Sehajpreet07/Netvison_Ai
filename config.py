@@ -56,7 +56,7 @@ LABEL_MAP = {
     "DoS slowloris": "DoS",
     "DoS Slowhttptest": "DoS",
     "Heartbleed": "DoS",
-    "DDoS": "DoS",
+    "DDoS": "DDoS",
     "PortScan": "PortScan",
     "FTP-Patator": "Brute Force",
     "SSH-Patator": "Brute Force",
@@ -67,10 +67,6 @@ LABEL_MAP = {
     "Web Attack – XSS": "Web Attack",
     "Web Attack – Sql Injection": "Web Attack",
     "Bot": "Botnet",
-    # Names used in the 56k-row public sample
-    "DoS": "DoS",
-    "BruteForce": "Brute Force",
-    "WebAttack": "Web Attack",
     "Infiltration": "Infiltration",
 }
 
@@ -78,6 +74,7 @@ LABEL_MAP = {
 CLASS_NAMES = [
     "Benign",
     "DoS",
+    "DDoS",
     "PortScan",
     "Brute Force",
     "Web Attack",
@@ -107,7 +104,7 @@ IMAGE_TARGET_SIZE = (224, 224)  # DenseNet121 input size
 IMAGE_TOTAL_PIXELS = IMAGE_BASE_SIZE * IMAGE_BASE_SIZE  # 81
 
 # ─── Sampling Configuration ─────────────────────────────────────────────────────
-MAX_SAMPLES_PER_CLASS = 1500
+MAX_SAMPLES_PER_CLASS = 6000
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
 
@@ -126,7 +123,6 @@ MODEL_SAVE_PATH = os.path.join(MODEL_DIR, "densenet121_cicids.h5")
 SCALER_SAVE_PATH = os.path.join(PROCESSED_DATA_DIR, "scaler.pkl")
 FEATURE_LIST_PATH = os.path.join(PROCESSED_DATA_DIR, "feature_list.pkl")
 HISTORY_SAVE_PATH = os.path.join(MODEL_DIR, "training_history.pkl")
-SAMPLE_FLOWS_PATH = os.path.join(PROCESSED_DATA_DIR, "sample_flows.csv")
 PROCESSED_CSV_PATH = os.path.join(PROCESSED_DATA_DIR, "cicids2017_processed.csv")
 
 # ─── Streamlit Theme ─────────────────────────────────────────────────────────────

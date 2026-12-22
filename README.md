@@ -1,325 +1,78 @@
-# NetVision AI
+# NetVision
 
-DenseNet-Based Network Attack Visualization and Classification Platform
-
-NetVision AI is a deep learning based network intrusion detection project that uses the CICIDS2017 dataset. The project converts network flow features into images and uses DenseNet121 transfer learning to classify network traffic into 7 different categories.
-
-The project also includes a Streamlit dashboard for dataset exploration, image visualization, model training, evaluation and prediction.
-
-## Project Overview
-
-The main steps of the project are:
-
-1. Load the CICIDS2017 dataset
-2. Clean and preprocess the network flow data
-3. Scale each numerical feature to 0-255
-4. Convert the features into image representations
-5. Resize the images to 224 x 224
-6. Train a DenseNet121 model
-7. Evaluate the trained model
-8. Predict the category of network traffic
-9. Visualize the model results using Grad-CAM
-
-## Dataset
-
-The project uses the CICIDS2017 dataset from the Canadian Institute for Cybersecurity.
-
-The dataset contains more than 2.8 million network flow records and 78 numerical features generated using CICFlowMeter.
-
-The included model is trained on a public 56,661-flow sample of CICIDS2017 from the
-[Western OC2 Lab](https://github.com/Western-OC2-Lab/Intrusion-Detection-System-Using-Machine-Learning).
-That sample does not separate DDoS from DoS, so the labels are grouped into 7 categories.
-
-| Category     | Attacks                                              |
-| ------------ | ---------------------------------------------------- |
-| Benign       | Normal traffic                                       |
-| DoS          | DoS and DDoS attacks                                 |
-| PortScan     | Network port scanning                                |
-| Brute Force  | FTP-Patator, SSH-Patator                             |
-| Web Attack   | SQL Injection, XSS, Web Brute Force                  |
-| Botnet       | Bot-controlled traffic                               |
-| Infiltration | Network infiltration                                 |
-
-## Flow to Image Conversion
-
-The flow features are first cleaned, and columns that never change are dropped. The sample leaves 69 features. Each is scaled by its rank in the training data.
-
-The vector is padded with zeros to 81 values so that it fits a 9 x 9 grid.
-
-The conversion process is:
-
-```text
-69 Features
-     ↓
-Padding
-     ↓
-81 Features
-     ↓
-9 x 9 x 1
-     ↓
-Convert to 3 Channels
-     ↓
-9 x 9 x 3
-     ↓
-Resize using OpenCV
-     ↓
-224 x 224 x 3
-```
-
-The resulting image is used as the input for DenseNet121.
-
-## DenseNet121 Model
-
-The project uses DenseNet121 with ImageNet pretrained weights.
-
-The model architecture is:
-
-```text
-Input: 224 x 224 x 3
-        ↓
-DenseNet121
-        ↓
-Global Average Pooling
-        ↓
-Batch Normalization
-        ↓
-Dense Layer (256)
-        ↓
-Dropout (0.5)
-        ↓
-Dense Layer (128)
-        ↓
-Dropout (0.3)
-        ↓
-Dense Layer (7)
-        ↓
-Softmax
-```
-
-The final layer contains 7 output classes corresponding to the 7 traffic categories.
-
-## Technologies Used
-
-| Area             | Technology                  |
-| ---------------- | --------------------------- |
-| Language         | Python                      |
-| Deep Learning    | TensorFlow / Keras          |
-| Model            | DenseNet121                 |
-| Image Processing | OpenCV                      |
-| Data Processing  | Pandas, NumPy               |
-| Machine Learning | Scikit-learn                |
-| Dashboard        | Streamlit                   |
-| Visualization    | Plotly, Matplotlib, Seaborn |
-| Dataset          | CICIDS2017                  |
-
-## Project Structure
-
-```text
-Netvison_Ai/
-│
-├── app.py
-├── config.py
-├── requirements.txt
-├── README.md
-│
-├── src/
-│   ├── data_loader.py
-│   ├── preprocessor.py
-│   ├── image_converter.py
-│   ├── model.py
-│   ├── trainer.py
-│   ├── evaluator.py
-│   └── predictor.py
-│
-├── pages/
-│   ├── 1_📊_Data_Explorer.py
-│   ├── 2_🖼️_Visualization.py
-│   ├── 3_🧠_Model_Training.py
-│   ├── 4_📈_Evaluation.py
-│   └── 5_🔍_Prediction.py
-│
-├── scripts/
-│   ├── download_dataset.py
-│   ├── train_model.py
-│   └── prepare_images.py
-│
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── images/
-│
-└── models/
-```
-
-## Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/Sehajpreet07/Netvison_Ai.git
-cd Netvison_Ai
-```
-
-Create a virtual environment:
-
-### Windows
-
-```bash
-python -m venv venv
-venv\Scripts\activate
-```
-
-### Linux / macOS
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-Install the required packages:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Dataset Setup
-
-Download the CICIDS2017 dataset and place the CSV files inside:
-
-```text
-data/raw/
-```
-
-If you are using the Kaggle API, install it using:
-
-```bash
-pip install kaggle
-```
-
-Then run:
-
-```bash
-python scripts/download_dataset.py
-```
-
-## Generate Images
-
-After adding the dataset, run:
-
-```bash
-python scripts/prepare_images.py
-```
-
-This will clean the dataset, process the features and generate the network flow images.
-
-The generated images will be stored in:
-
-```text
-data/images/
-```
-
-## Run the Project
-
-Start the Streamlit application using:
-
-```bash
-streamlit run app.py
-```
-
-The dashboard contains the following pages:
-
-* Data Explorer
-* Visualization
-* Model Training
-* Evaluation
-* Prediction
-
-## Train From the Command Line
-
-```bash
-python scripts/train_model.py path/to/CICIDS2017_sample.csv
-```
-
-## REST API and React Dashboard
-
-```bash
-pip install -r backend/requirements.txt
-python -m uvicorn backend.main:app --port 8000
-cd frontend && npm install && npm run dev
-```
+A network intrusion detection system that turns network flows into small images and classifies them with DenseNet121.
 
 Live: https://sehajpreet07.github.io/Netvison_Ai/
 
-The React dashboard runs the model in the browser, so it does not need the API.
-Run `python scripts/export_web_model.py` once (needs `tf2onnx` and `onnx`) before starting it locally.
+## How it works
 
-`/api/predict` and `/api/predict/upload` use the trained model. The live traffic
-charts and the attack map show simulated data.
+1. Take the 77 numeric features of one CIC-IDS2017 flow.
+2. Scale each feature to 0-255 and lay the values out as a 9 x 9 x 3 image.
+3. Resize the image to 224 x 224.
+4. Classify it with DenseNet121 (ImageNet weights, frozen) and a small trained head.
+
+The model predicts one of 8 classes: Benign, DoS, DDoS, PortScan, Brute Force, Web Attack, Botnet or Infiltration.
 
 ## Results
 
-Scores on flows kept out of training are saved in `models/test_metrics.json` each time
-the model is trained. Infiltration has only 36 flows in the sample, so its score is not
-reliable. The Evaluation page uses a smaller set of test images, so its numbers differ slightly.
+Measured on 4,831 test flows that were not used in training (`models/evaluation.json`):
 
-## Model Evaluation
+| Metric      | Score  |
+| ----------- | ------ |
+| Accuracy    | 96.15% |
+| Macro F1    | 94.75% |
+| Weighted F1 | 96.09% |
 
-The project can be used to evaluate the trained model using:
+The model is trained on 24,153 flows sampled from the full dataset of 2.8 million, with up to 4,000 flows per class.
+Infiltration has only 36 flows in the whole dataset, so its score is not reliable.
 
-* Accuracy
-* Precision
-* Recall
-* F1 Score
-* Confusion Matrix
-* Classification Report
+## Pages
 
-Grad-CAM is also used to visualize the parts of the generated image that contribute to the model prediction.
+- Demo: follow one real flow from raw numbers to the decision
+- Predict: classify one flow, or upload a CSV
+- Dashboard: real test flows classified live. The traffic counters, countries and IP addresses are simulated.
+- Analytics: confusion matrix, scores per class, training history and model layers
 
-## Prediction
+## Run it
 
-The prediction page can be used to classify network traffic into one of the following categories:
+Needs Python 3.13 and Node.js.
 
-```text
-Benign
-DoS
-PortScan
-Brute Force
-Web Attack
-Botnet
-Infiltration
+```
+pip install -r requirements.txt
+cd frontend
+npm install
+npm run build
+cd ..
+python -m uvicorn backend.main:app --port 8000
 ```
 
-## Limitations
+Then open http://localhost:8000. On Windows, `start.bat` builds the site and starts the server.
 
-This project is mainly intended for academic and research purposes.
+The live site has no server. The model is exported to ONNX and runs in the visitor's browser
+(`frontend/src/browserApi.js`), so nothing you upload leaves your device.
 
-CICIDS2017 is a benchmark dataset, so its traffic may not represent all types of modern real-world network traffic. The image conversion approach also adds an extra representation step before classification.
+## Train it
 
-## Future Improvements
+Download the CIC-IDS2017 CSV files, combine them into `data/raw/combinenew.csv`, then run:
 
-Some possible improvements are:
+```
+python scripts/make_training_sample.py
+python scripts/train_real.py
+```
 
-* Real-time network traffic detection
-* Real-time alerts
-* Docker deployment
-* Cloud deployment
-* Support for additional IDS datasets
-* Model comparison with ResNet and Vision Transformers
-* Hyperparameter optimization
-* GPU based training
+## Folders
+
+- `backend/` - FastAPI server and model code
+- `frontend/` - React website
+- `models/` - trained model, test results and sample flows
+- `scripts/` - training and export
+- `src/` - flow to image conversion
+
+## Team
+
+Quantam Coders, Amity University Punjab: Sehajpreet Singh (lead), Kunal Goyal, Akshat, Abhishek Chauhan, Gurkirit Singh.
 
 ## Reference
 
-Sharafaldin, I., Lashkari, A. H., & Ghorbani, A. A. (2018).
-
-"Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization."
-
-4th International Conference on Information Systems Security and Privacy (ICISSP).
-
-## Author
-
-Sehajpreet Singh
-
-B.Tech Computer Science and Engineering
-
- 
+Sharafaldin, I., Lashkari, A. H. and Ghorbani, A. A. (2018). Toward Generating a New Intrusion Detection Dataset
+and Intrusion Traffic Characterization. ICISSP.

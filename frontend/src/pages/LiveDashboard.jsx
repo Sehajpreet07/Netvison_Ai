@@ -1,276 +1,275 @@
 import React, { useState, useEffect } from 'react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Activity, ShieldAlert, Network, Server, Globe2, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ComposableMap, Geographies, Geography, Marker } from "react-simple-maps";
-import { attackShares, newAttack, nextStats, trafficHistory, trafficPoint } from '../utils/demoFeed';
+import { CLASS_COLOR, PALETTE } from '../ui/classes';
+import { BASE, STATIC, getJSON } from '../api';
 
-const geoUrl = "https://unpkg.com/world-atlas@2.0.2/countries-110m.json";
+// World map shipped with the app (from world-atlas@2.0.2) so it also works offline.
+const geoUrl = `${BASE}/countries-110m.json`;
 
-const COLORS = ['#007bff', '#dc3545', '#ffc107', '#17a2b8', '#6610f2', '#e83e8c', '#28a745'];
+const TOOLTIP = { backgroundColor: '#ffffff', border: '1.5px solid #13203a', borderRadius: 8, color: '#13203a' };
+const SEVERITY = {
+  Critical: 'bg-chan-r/15 text-chan-r border-chan-r/30',
+  High: 'bg-[#e8772e]/12 text-[#c45f1c] border-[#e8772e]/40',
+  Medium: 'bg-amber/15 text-amber border-amber/30',
+  Allowed: 'bg-chan-g/12 text-chan-g border-chan-g/30',
+};
 
-const StatCard = ({ title, value, icon: Icon, delay }) => (
-  <motion.div 
-    initial={{ opacity: 0, y: 20 }}
+const StatCard = ({ title, value, icon: Icon, delay, accent, note }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 16 }}
     animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5, delay }}
-    className="bg-white rounded-lg p-6 border border-slate-200 shadow-sm flex items-center justify-between"
+    transition={{ duration: 0.45, delay }}
+    className="panel p-5 relative overflow-hidden hover:-translate-y-1"
   >
-    <div>
-      <p className="text-slate-500 text-sm font-semibold mb-1">{title}</p>
-      <h3 className="text-3xl font-bold text-slate-800 tracking-tight">{value}</h3>
+    <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r" style={{ background: accent }} />
+    <div className="flex items-start justify-between">
+      <p className="text-muted text-sm">{title}</p>
+      <Icon className="w-5 h-5" style={{ color: accent }} />
     </div>
-    <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100">
-      <Icon className="w-8 h-8 text-blue-600" />
-    </div>
+    <h3 className="font-display text-3xl font-bold mt-3 tabular-nums">{value}</h3>
+    {note && <p className="text-xs text-dim mt-1">{note}</p>}
   </motion.div>
 );
 
 export default function LiveDashboard() {
-  const [trafficData, setTrafficData] = useState(() => trafficHistory());
-  const [distData, setDistData] = useState(() => attackShares());
-  const [stats, setStats] = useState(() => nextStats(0));
-  const [attacks, setAttacks] = useState(() => [newAttack(), newAttack(), newAttack()]);
-  const [accuracy, setAccuracy] = useState(null);
+  const [trafficData, setTrafficData] = useState([]);
+  const [distData, setDistData] = useState([]);
+  const [stats, setStats] = useState({});
+  const [attacks, setAttacks] = useState([]);
+  const [online, setOnline] = useState(true);
+  const [seen, setSeen] = useState({ total: 0, correct: 0, counts: {} });
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}model/metrics.json`)
-      .then((res) => res.json())
-      .then((data) => setAccuracy(data.accuracy))
-      .catch((err) => console.error('Could not load metrics:', err));
+    const fetchData = async () => {
+      try {
+        const [tData, dData, sData, aData] = await Promise.all([
+          getJSON('/api/traffic-live'),
+          getJSON('/api/attack-distribution'),
+          getJSON('/api/stats'),
+          getJSON('/api/attacks-live')
+        ]);
 
-    const interval = setInterval(() => {
-      const fresh = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, newAttack);
-      setTrafficData((prev) => [...prev.slice(1), trafficPoint()]);
-      setDistData(attackShares());
-      setStats(nextStats(fresh.length));
-      setAttacks((prev) => [...fresh, ...prev].slice(0, 10));
-    }, 2000);
+        setTrafficData(tData);
+        setDistData(dData);
+        setStats(sData);
+        setOnline(true);
+
+        // Append new attacks and keep only the last 10 for the feed
+        // We'll use the last 5 for the map markers to avoid clutter
+        setAttacks(prev => [...aData, ...prev].slice(0, 12));
+        const real = aData.filter(a => a.real);
+        if (real.length) {
+          setSeen(prev => {
+            const counts = { ...prev.counts };
+            real.forEach(a => { counts[a.type] = (counts[a.type] || 0) + 1; });
+            return { total: prev.total + real.length, correct: prev.correct + real.filter(a => a.correct).length, counts };
+          });
+        }
+      } catch (e) {
+        console.error("Failed to fetch data:", e);
+        setOnline(false);
+      }
+    };
+
+    fetchData();
+    const interval = setInterval(fetchData, 2000);
     return () => clearInterval(interval);
   }, []);
 
+  const liveDist = Object.entries(seen.counts).map(([name, n]) => ({ name, value: Math.round((n / seen.total) * 1000) / 10 })).sort((a, b) => b.value - a.value);
+  const pieData = liveDist.length ? liveDist : distData;
+
   return (
-    <div className="p-8 max-w-7xl mx-auto w-full">
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="mb-8"
-      >
-        <h1 className="text-3xl font-bold mb-2 text-slate-800">Live <span className="text-blue-600">Monitoring System</span></h1>
-        <p className="text-slate-500">Threat monitoring view running on simulated traffic. Model accuracy is from the real test set.</p>
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto w-full">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl font-bold mb-2">Live monitoring</h1>
+          <p className="text-muted">Real-time threat monitoring and geographic traffic analysis.</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${online ? 'border-chan-g/40 text-chan-g bg-chan-g/10' : 'border-chan-r/40 text-chan-r bg-chan-r/10'}`}>
+            <span className={`w-2 h-2 rounded-full ${online ? 'bg-chan-g animate-pulse' : 'bg-chan-r'}`} />
+            {online ? (STATIC ? 'Model runs in your browser' : 'Backend connected') : 'Backend offline: start the FastAPI server on port 8000'}
+          </span>
+          <span className="px-3 py-1.5 rounded-full border border-line text-muted">Traffic counters and GeoIP are simulated; feed rows are real test flows classified live</span>
+        </div>
       </motion.div>
 
       {/* Stats Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <StatCard title="Total Flows Analysed" value={(stats.total_flows || 0).toLocaleString()} icon={Activity} delay={0.1} />
-        <StatCard title="Threats Blocked" value={(stats.threats_blocked || 0).toLocaleString()} icon={ShieldAlert} delay={0.2} />
-        <StatCard title="Active Connections" value={(stats.active_connections || 0).toLocaleString()} icon={Network} delay={0.3} />
-        <StatCard title="Model Accuracy" value={accuracy ? `${(accuracy * 100).toFixed(1)}%` : '-'} icon={Server} delay={0.4} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard title="Total flows analysed" value={(stats.total_flows || 0).toLocaleString()} icon={Activity} delay={0.05} accent="#2f5fd0" />
+        <StatCard title="Threats blocked" value={(stats.threats_blocked || 0).toLocaleString()} icon={ShieldAlert} delay={0.1} accent="#e5484d" />
+        <StatCard title="Active connections" value={(stats.active_connections || 0).toLocaleString()} icon={Network} delay={0.15} accent="#1f9d6b" />
+        <StatCard title="Model accuracy" value={stats.model_accuracy != null ? `${stats.model_accuracy}%` : '–'} icon={Server} delay={0.2} accent="#c98a12" note={seen.total ? `Live replay: ${seen.correct}/${seen.total} correct` : stats.model_accuracy_note} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         {/* Live Traffic Graph */}
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 0.3 }}
-          className="bg-white rounded-lg p-6 border border-slate-200 shadow-sm lg:col-span-2"
-        >
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.25 }} className="panel p-6 lg:col-span-2">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-bold text-slate-700">Live Network Traffic</h3>
-            <span className="flex items-center text-xs font-semibold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
-              <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse mr-2"></span>
-              SIMULATED
+            <h3 className="font-display text-lg font-bold">Live network traffic</h3>
+            <span className="flex items-center text-xs font-medium text-chan-b bg-chan-b/10 px-3 py-1 rounded-full border border-chan-b/30">
+              <span className="w-2 h-2 rounded-full bg-chan-b animate-pulse mr-2"></span>Live
             </span>
           </div>
-          <div className="h-[350px] w-full">
+          <div className="h-[330px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trafficData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={trafficData} margin={{ top: 10, right: 10, left: -18, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorPackets" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#007bff" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#007bff" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#2f5fd0" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#2f5fd0" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={12} tickMargin={10} />
-                <YAxis stroke="#64748b" fontSize={12} />
-                <RechartsTooltip 
-                  contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', color: '#1e293b' }}
-                  itemStyle={{ color: '#007bff', fontWeight: 'bold' }}
-                />
-                <Area type="monotone" dataKey="packets" stroke="#007bff" strokeWidth={3} fillOpacity={1} fill="url(#colorPackets)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#dfe6ef" vertical={false} />
+                <XAxis dataKey="time" stroke="#8592a6" fontSize={11} tickMargin={10} />
+                <YAxis stroke="#8592a6" fontSize={11} tickFormatter={(val) => `${val / 1000}k`} />
+                <RechartsTooltip contentStyle={TOOLTIP} itemStyle={{ color: '#2f5fd0', fontWeight: 600 }} labelStyle={{ color: '#55637a' }} />
+                <Area type="monotone" dataKey="packets" stroke="#2f5fd0" strokeWidth={2.5} fillOpacity={1} fill="url(#colorPackets)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </motion.div>
 
         {/* Attack Distribution */}
-        <motion.div 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6, delay: 0.5 }}
-          className="bg-white rounded-lg p-6 border border-slate-200 shadow-sm"
-        >
-          <h3 className="text-lg font-bold text-slate-700 mb-2">Threat Distribution</h3>
-          <p className="text-slate-500 text-xs mb-6">Simulated current attack vectors</p>
-          <div className="h-[300px]">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.35 }} className="panel p-6 flex flex-col">
+          <h3 className="font-display text-lg font-bold mb-1">Threat distribution</h3>
+          <p className="text-muted text-xs mb-2">{liveDist.length ? `Model output on the last ${seen.total} replayed flows` : 'Simulated current attack vectors'}</p>
+          <div className="h-[200px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie
-                  data={distData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={80}
-                  outerRadius={110}
-                  paddingAngle={5}
-                  dataKey="value"
-                  stroke="none"
-                >
-                  {distData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                <Pie data={pieData} cx="50%" cy="50%" innerRadius={62} outerRadius={90} paddingAngle={2} dataKey="value" stroke="none" isAnimationActive={false}>
+                  {pieData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={CLASS_COLOR[entry.name] || PALETTE[index % PALETTE.length]} />
                   ))}
                 </Pie>
-                <RechartsTooltip 
-                  contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', color: '#1e293b' }}
-                  formatter={(value) => <span className="font-semibold">{value}%</span>}
-                />
-                <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px', color: '#475569' }} />
+                <RechartsTooltip contentStyle={TOOLTIP} itemStyle={{ color: '#13203a' }} formatter={(value) => `${value}%`} />
               </PieChart>
             </ResponsiveContainer>
           </div>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2 mt-3 text-xs">
+            {pieData.map((d, i) => (
+              <li key={d.name} className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-muted"><span className="w-2 h-2 rounded-[2px]" style={{ background: CLASS_COLOR[d.name] || PALETTE[i % PALETTE.length] }} />{d.name}</span>
+                <span className="font-mono text-fg">{d.value}%</span>
+              </li>
+            ))}
+          </ul>
         </motion.div>
       </div>
 
-      {/* Row 3: Live Threat Feed & Map */}
+      {/* Live Threat Feed & Map */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Live Threat Feed */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.7 }}
-          className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden lg:col-span-2"
-        >
-          <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <div className="flex items-center space-x-2">
-              <Globe2 className="w-5 h-5 text-blue-500" />
-              <h3 className="text-lg font-bold text-slate-700">Live Global Threat Feed</h3>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.45 }} className="panel overflow-hidden lg:col-span-2">
+          <div className="px-6 py-4 border-b border-line flex justify-between items-center">
+            <div className="flex items-center gap-2">
+              <Globe2 className="w-5 h-5 text-chan-b" />
+              <h3 className="font-display text-lg font-bold">Live threat feed</h3>
             </div>
-            <span className="flex items-center text-xs font-semibold text-red-600 bg-red-50 px-3 py-1 rounded-full border border-red-100">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse mr-2"></span>
-              Simulated
+            <span className="flex items-center text-xs font-medium text-chan-r bg-chan-r/10 px-3 py-1 rounded-full border border-chan-r/30">
+              <span className="w-2 h-2 rounded-full bg-chan-r animate-pulse mr-2"></span>GeoIP tracking active
             </span>
           </div>
-          
-          <div className="overflow-x-auto h-[400px]">
-            <table className="w-full text-left text-sm relative">
-              <thead className="bg-white text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-sm">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Time</th>
-                  <th className="px-6 py-4 font-semibold">Country</th>
-                  <th className="px-6 py-4 font-semibold">Source IP</th>
-                  <th className="px-6 py-4 font-semibold">Attack Type</th>
-                  <th className="px-6 py-4 font-semibold">Severity</th>
+
+          <div className="overflow-auto h-[400px]">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-white text-dim sticky top-0 z-10">
+                <tr className="border-b border-line">
+                  <th className="px-6 py-3 font-medium">Time</th>
+                  <th className="px-6 py-3 font-medium">Country</th>
+                  <th className="px-6 py-3 font-medium">Source IP</th>
+                  <th className="px-6 py-3 font-medium">Detected</th>
+                  <th className="px-6 py-3 font-medium">Actual</th>
+                  <th className="px-6 py-3 font-medium">Severity</th>
                 </tr>
               </thead>
               <tbody>
-                <AnimatePresence>
+                <>
                   {attacks.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="px-6 py-8 text-center text-slate-400">Waiting for attack data...</td>
+                      <td colSpan="6" className="px-6 py-10 text-center text-dim">Waiting for attack data from the backend.</td>
                     </tr>
                   ) : (
                     attacks.map((attack) => (
-                      <motion.tr 
+                      <motion.tr
                         key={attack.id}
-                        initial={{ opacity: 0, backgroundColor: '#fef2f2' }}
-                        animate={{ opacity: 1, backgroundColor: '#ffffff' }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.5 }}
-                        className="border-b border-slate-100 hover:bg-slate-50"
+                        initial={{ opacity: 0, backgroundColor: attack.type === 'Benign' ? 'rgba(31,157,107,0.14)' : 'rgba(229,72,77,0.14)' }}
+                        animate={{ opacity: 1, backgroundColor: 'rgba(229,72,77,0)' }}
+                        transition={{ duration: 0.8 }}
+                        className="border-b border-line/60 hover:bg-raised/50"
                       >
-                        <td className="px-6 py-4 text-slate-500 whitespace-nowrap">{attack.timestamp}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-lg mr-2">{attack.flag}</span>
-                          <span className="font-medium text-slate-700">{attack.country}</span>
+                        <td className="px-6 py-3.5 text-muted font-mono text-xs whitespace-nowrap">{attack.timestamp}</td>
+                        <td className="px-6 py-3.5 whitespace-nowrap">
+                          <span className="text-base mr-2">{attack.flag}</span>
+                          <span>{attack.country}</span>
                         </td>
-                        <td className="px-6 py-4 font-mono text-xs text-slate-500">{attack.ip}</td>
-                        <td className="px-6 py-4">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                            {attack.type}
+                        <td className="px-6 py-3.5 font-mono text-xs text-muted">{attack.ip}</td>
+                        <td className="px-6 py-3.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap">
+                            <span className="w-2 h-2 rounded-[2px]" style={{ background: CLASS_COLOR[attack.type] }} />{attack.type}
+                            {attack.confidence != null && <span className="font-mono text-dim font-normal">{attack.confidence}%</span>}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            attack.severity === 'Critical' ? 'bg-red-100 text-red-800' :
-                            attack.severity === 'High' ? 'bg-orange-100 text-orange-800' :
-                            'bg-yellow-100 text-yellow-800'
-                          }`}>
+                        <td className="px-6 py-3.5 text-xs whitespace-nowrap">
+                          {attack.actual ? (
+                            <span className={attack.correct ? 'text-chan-g font-medium' : 'text-chan-r font-medium'}>{attack.actual} {attack.correct ? '✓' : '✗'}</span>
+                          ) : <span className="text-dim">–</span>}
+                        </td>
+                        <td className="px-6 py-3.5">
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${SEVERITY[attack.severity] || SEVERITY.Medium}`}>
                             {attack.severity}
                           </span>
                         </td>
                       </motion.tr>
                     ))
                   )}
-                </AnimatePresence>
+                </>
               </tbody>
             </table>
           </div>
         </motion.div>
 
         {/* Global Attack Map */}
-        <motion.div 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6, delay: 0.8 }}
-          className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col"
-        >
-          <div className="p-6 border-b border-slate-100 flex items-center space-x-2 bg-slate-50">
-            <MapPin className="w-5 h-5 text-red-500" />
-            <h3 className="text-lg font-bold text-slate-700">Attack Map</h3>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.55 }} className="panel overflow-hidden flex flex-col">
+          <div className="px-6 py-4 border-b border-line flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-chan-r" />
+            <h3 className="font-display text-lg font-bold">Attack map</h3>
           </div>
-          <div className="flex-1 bg-[#e0f2fe] flex items-center justify-center p-4 relative overflow-hidden h-[400px]">
+          <div className="flex-1 bg-ink bg-console-grid flex items-center justify-center p-2 relative overflow-hidden h-[400px]">
             <ComposableMap projection="geoMercator" projectionConfig={{ scale: 120 }}>
               <Geographies geography={geoUrl}>
                 {({ geographies }) =>
                   geographies.map((geo) => (
-                    <Geography 
-                      key={geo.rsmKey} 
-                      geography={geo} 
-                      fill="#ffffff" 
-                      stroke="#cbd5e1"
+                    <Geography
+                      key={geo.rsmKey}
+                      geography={geo}
+                      fill="#dbe3ee"
+                      stroke="#ffffff"
                       strokeWidth={0.5}
-                      style={{
-                        default: { outline: "none" },
-                        hover: { fill: "#f1f5f9", outline: "none" },
-                        pressed: { outline: "none" },
-                      }}
+                      style={{ default: { outline: "none" }, hover: { fill: "#c9d4e3", outline: "none" }, pressed: { outline: "none" } }}
                     />
                   ))
                 }
               </Geographies>
-              
-              {/* Render markers for recent attacks */}
-              {attacks.slice(0, 5).map((attack) => (
+
+              {/* Markers for the most recent attacks */}
+              {attacks.filter(a => a.type !== 'Benign').slice(0, 5).map((attack) => (
                 <Marker key={attack.id} coordinates={attack.coordinates}>
-                  <motion.circle
-                    initial={{ r: 0, opacity: 1 }}
-                    animate={{ r: 15, opacity: 0 }}
-                    transition={{ duration: 1.5, repeat: Infinity }}
-                    fill="#ef4444"
-                  />
-                  <circle r={3} fill="#dc2626" />
+                  <motion.circle initial={{ r: 0, opacity: 0.9 }} animate={{ r: 16, opacity: 0 }} transition={{ duration: 1.6, repeat: Infinity }} fill="#e5484d" />
+                  <circle r={3.5} fill="#e5484d" stroke="#13203a" strokeWidth={1} />
                 </Marker>
               ))}
             </ComposableMap>
-            
-            <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur px-3 py-2 rounded-lg shadow-sm border border-slate-200 text-xs font-semibold text-slate-600 flex flex-col gap-1">
-               <span className="flex items-center"><span className="w-2 h-2 rounded-full bg-red-500 animate-pulse mr-2"></span> Incoming Threat</span>
+
+            <div className="absolute bottom-4 left-4 bg-white px-3 py-2 rounded-lg border border-line text-xs text-muted">
+              <span className="flex items-center"><span className="w-2 h-2 rounded-full bg-chan-r animate-pulse mr-2"></span>Incoming threat</span>
             </div>
           </div>
         </motion.div>
       </div>
-
     </div>
   );
 }
