@@ -29,11 +29,20 @@ export default function Predictor() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleManualSubmit = (e) => {
+  const handleManualSubmit = async (e) => {
     e.preventDefault();
-    // Simulate manual prediction based on random
-    const types = ["Benign", "Benign", "Benign", "DoS", "PortScan"];
-    setManualPrediction(types[Math.floor(Math.random() * types.length)]);
+    try {
+      const response = await fetch(`http://${window.location.hostname}:8000/api/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ features: formData }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setManualPrediction((await response.json()).predicted_class);
+    } catch (error) {
+      console.error('Prediction error:', error);
+      alert('Could not reach the prediction server.');
+    }
   };
 
   const handleFileChange = (e) => {
@@ -72,7 +81,7 @@ export default function Predictor() {
       if (data.status === 'success') {
         setBatchResults(data);
       } else {
-        alert('Error processing file: ' + data.message);
+        alert('Error processing file: ' + (data.detail || data.message));
       }
     } catch (error) {
       console.error("Upload error:", error);

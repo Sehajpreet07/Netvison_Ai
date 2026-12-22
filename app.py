@@ -146,11 +146,11 @@ st.markdown("""
     <div class="arch-title">🔄 End-to-End Pipeline Architecture</div>
     <div class="pipeline-step" style="border-color: #00D4AA;">
         <span class="step-number" style="color: #00D4AA;">01</span>
-        <span class="step-text"><strong>Data Ingestion</strong> — Load CICIDS2017 CSV files (2.8M+ network flows across 8 traffic capture days)</span>
+        <span class="step-text"><strong>Data Ingestion</strong> — Load CICIDS2017 CSV files (this build is trained on a 56,661-flow public sample)</span>
     </div>
     <div class="pipeline-step" style="border-color: #60A5FA;">
         <span class="step-number" style="color: #60A5FA;">02</span>
-        <span class="step-text"><strong>Preprocessing</strong> — Clean, normalize 78 features to [0-255], balance 8 attack classes via stratified sampling</span>
+        <span class="step-text"><strong>Preprocessing</strong> — Clean, drop duplicates, scale the flow features to [0-255], balance 7 traffic classes</span>
     </div>
     <div class="pipeline-step" style="border-color: #A78BFA;">
         <span class="step-number" style="color: #A78BFA;">03</span>
@@ -158,7 +158,7 @@ st.markdown("""
     </div>
     <div class="pipeline-step" style="border-color: #F472B6;">
         <span class="step-number" style="color: #F472B6;">04</span>
-        <span class="step-text"><strong>DenseNet121 Classification</strong> — Transfer learning from ImageNet with custom classification head (256→128→8)</span>
+        <span class="step-text"><strong>DenseNet121 Classification</strong> — Transfer learning from ImageNet with custom classification head (256→128→7)</span>
     </div>
     <div class="pipeline-step" style="border-color: #FBBF24;">
         <span class="step-number" style="color: #FBBF24;">05</span>
@@ -242,10 +242,10 @@ with col6:
     st.markdown("""
     <div class="feature-card">
         <div class="feature-icon">🎯</div>
-        <div class="feature-title">8-Class Classification</div>
+        <div class="feature-title">7-Class Classification</div>
         <div class="feature-desc">
-            Classifies traffic into Benign, DoS, DDoS, PortScan, Brute Force,
-            Web Attack, Botnet, and Infiltration categories with high accuracy.
+            Classifies traffic into Benign, DoS (including DDoS), PortScan, Brute Force,
+            Web Attack, Botnet, and Infiltration categories.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -258,8 +258,7 @@ st.markdown("")
 
 categories = {
     "Benign": ("Normal, legitimate network traffic", "🟢"),
-    "DoS": ("Denial of Service — Hulk, GoldenEye, Slowloris, Slowhttptest, Heartbleed", "🔴"),
-    "DDoS": ("Distributed Denial of Service attacks from multiple sources", "🟠"),
+    "DoS": ("Denial of Service, including distributed attacks (DDoS)", "🔴"),
     "PortScan": ("Network reconnaissance scanning for open ports and services", "🟣"),
     "Brute Force": ("FTP and SSH password brute force attacks", "🩷"),
     "Web Attack": ("SQL Injection, XSS, and web-based brute force attacks", "🟡"),

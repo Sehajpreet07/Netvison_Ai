@@ -109,7 +109,7 @@ with st.expander("View Model Architecture Details", expanded=True):
     | Drop1 | Dropout(0.5) | (256,) | Regularization |
     | FC2 | Dense + ReLU | (128,) | Second fully-connected layer |
     | Drop2 | Dropout(0.3) | (128,) | Regularization |
-    | Output | Dense + Softmax | (8,) | 8-class probability distribution |
+    | Output | Dense + Softmax | (7,) | 7-class probability distribution |
 
     **Total Parameters:** ~7.1M (6.9M frozen + ~300K trainable)
 

@@ -2,7 +2,7 @@
 Model  DenseNet121 architecture for network attack classification.
 
 Uses transfer learning from ImageNet pre-trained weights with a custom
-classification head for 8-class network attack classification.
+classification head for 7-class network attack classification.
 """
 import os
 import sys

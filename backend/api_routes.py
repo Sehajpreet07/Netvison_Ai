@@ -1,9 +1,31 @@
-from fastapi import APIRouter, UploadFile, File
-from backend.mock_data import mock_generator
+import io
 import random
+from functools import lru_cache
+
+import numpy as np
 import pandas as pd
-import asyncio
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+import config
+from backend.mock_data import mock_generator
+
 router = APIRouter()
+
+PRESETS = {
+    "benign": "Benign",
+    "dos": "DoS",
+    "portscan": "PortScan",
+    "bruteforce": "Brute Force",
+}
+MAX_UPLOAD_ROWS = 500
+
+
+@lru_cache(maxsize=1)
+def get_predictor():
+    """Load the trained model once, on the first request."""
+    from src.predictor import AttackPredictor
+
+    return AttackPredictor()
 
 @router.get("/stats")
 async def get_stats():
@@ -26,102 +48,45 @@ async def get_live_attacks():
     return mock_generator.get_live_attacks(count=random.randint(1, 3))
 
 @router.post("/predict")
-async def predict_flow(data: dict):
-    """
-    Simulates predicting an attack based on provided features.
-    In a real scenario, this would call the actual DenseNet model.
-    """
-    features = data.get("features", {})
-    
-    # We will simulate a prediction. 
-    # If the user clicks one of the "preset" buttons on the frontend,
-    # we can pass a 'preset' key to force a specific outcome for demonstration.
-    preset = data.get("preset", None)
-    
-    classes = [
-        "Benign", "DoS", "DDoS", "PortScan", 
-        "Brute Force", "Web Attack", "Botnet", "Infiltration"
-    ]
-    
-    if preset == "benign":
-        predicted_class = "Benign"
-    elif preset == "dos":
-        predicted_class = "DoS"
-    elif preset == "portscan":
-        predicted_class = "PortScan"
-    elif preset == "bruteforce":
-        predicted_class = "Brute Force"
+def predict_flow(data: dict):
+    """Classify one flow. A preset name uses a held-out CICIDS2017 flow."""
+    predictor = get_predictor()
+    preset = PRESETS.get(data.get("preset"))
+    if preset:
+        flows = pd.read_csv(config.SAMPLE_FLOWS_PATH)
+        row = flows[flows[config.LABEL_COLUMN] == preset].sample(1).iloc[0]
+        vector = row[predictor.feature_cols].to_numpy(dtype=float)
     else:
-        # Default random for manual arbitrary inputs
-        predicted_class = random.choice(classes)
-        
-    # Generate random probabilities heavily skewed toward the predicted class
-    probabilities = {}
-    remaining_prob = 1.0
-    
-    confidence = random.uniform(0.85, 0.99)
-    probabilities[predicted_class] = confidence
-    remaining_prob -= confidence
-    
-    other_classes = [c for c in classes if c != predicted_class]
-    for i, c in enumerate(other_classes):
-        if i == len(other_classes) - 1:
-            probabilities[c] = remaining_prob
-        else:
-            prob = random.uniform(0, remaining_prob)
-            probabilities[c] = prob
-            remaining_prob -= prob
-            
+        given = data.get("features") or {}
+        try:
+            vector = np.array([float(given.get(c) or 0) for c in predictor.feature_cols])
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Feature values must be numbers")
+
+    result = predictor.predict_single(vector)
     return {
-        "predicted_class": predicted_class,
-        "confidence": confidence,
-        "probabilities": probabilities,
-        "status": "success"
+        "predicted_class": result["predicted_class"],
+        "confidence": result["confidence"],
+        "probabilities": result["probabilities"],
+        "status": "success",
     }
 
+
 @router.post("/predict/upload")
-async def predict_upload(file: UploadFile = File(...)):
-    """
-    Accepts a CSV file, parses it via Pandas, and simulates a batch prediction.
-    Returns a statistical summary of the detected attacks.
-    """
+def predict_upload(file: UploadFile = File(...)):
+    """Classify the first rows of an uploaded CSV and summarise the result."""
     try:
-        content = await file.read()
-        import io
-        df = pd.read_csv(io.BytesIO(content))
-        total_rows = len(df)
-        
-        # Simulate processing time depending on file size (cap at 3 seconds)
-        import time
-        await asyncio.sleep(min(3, total_rows / 10000.0))
-        
-        # Simulate batch prediction results
-        # Assuming typical dataset distribution
-        benign_count = int(total_rows * random.uniform(0.70, 0.85))
-        attack_count = total_rows - benign_count
-        
-        attack_types = ["DoS", "DDoS", "PortScan", "Brute Force", "Web Attack", "Botnet"]
-        distribution = {}
-        
-        remaining_attacks = attack_count
-        for i, atype in enumerate(attack_types):
-            if i == len(attack_types) - 1:
-                distribution[atype] = remaining_attacks
-            else:
-                dist = int(remaining_attacks * random.uniform(0.1, 0.4))
-                distribution[atype] = dist
-                remaining_attacks -= dist
-                
-        # Remove 0 counts
-        distribution = {k: v for k, v in distribution.items() if v > 0}
-        
-        return {
-            "status": "success",
-            "filename": file.filename,
-            "total_flows": total_rows,
-            "benign_flows": benign_count,
-            "malicious_flows": attack_count,
-            "threat_distribution": distribution
-        }
+        df = pd.read_csv(io.BytesIO(file.file.read()), nrows=MAX_UPLOAD_ROWS)
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        raise HTTPException(400, f"Could not read the CSV: {e}")
+    df.columns = df.columns.str.strip()
+    counts = get_predictor().predict_batch(df)["Predicted_Class"].value_counts()
+    benign = int(counts.get("Benign", 0))
+    return {
+        "status": "success",
+        "filename": file.filename,
+        "total_flows": len(df),
+        "benign_flows": benign,
+        "malicious_flows": len(df) - benign,
+        "threat_distribution": {k: int(v) for k, v in counts.items() if k != "Benign"},
+    }

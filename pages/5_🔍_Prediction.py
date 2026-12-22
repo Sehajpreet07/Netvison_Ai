@@ -121,20 +121,28 @@ with tab1:
 
     # Quick presets
     st.markdown("#### ⚡ Quick Presets")
+    st.caption("Each preset loads a real CICIDS2017 flow that the model did not see in training.")
     preset_col1, preset_col2, preset_col3, preset_col4 = st.columns(4)
 
     with preset_col1:
         if st.button("🟢 Normal Traffic", use_container_width=True):
-            st.session_state["preset"] = "benign"
+            st.session_state["preset"] = "Benign"
     with preset_col2:
         if st.button("🔴 DoS Attack", use_container_width=True):
-            st.session_state["preset"] = "dos"
+            st.session_state["preset"] = "DoS"
     with preset_col3:
         if st.button("🟣 Port Scan", use_container_width=True):
-            st.session_state["preset"] = "portscan"
+            st.session_state["preset"] = "PortScan"
     with preset_col4:
         if st.button("🩷 Brute Force", use_container_width=True):
-            st.session_state["preset"] = "bruteforce"
+            st.session_state["preset"] = "Brute Force"
+
+    preset = st.session_state.get("preset")
+    if preset:
+        st.info(f"Using a sample flow labelled **{preset}**. The form values above are ignored.")
+        if st.button("Use my own values instead"):
+            st.session_state.pop("preset")
+            st.rerun()
 
     # Adversarial Evasion Simulator
     st.markdown("#### 🥷 Adversarial Evasion Simulator")
@@ -153,6 +161,11 @@ with tab1:
                         if name.lower().strip() == col_name.lower().strip():
                             feature_vector[idx] = value
                             break
+
+                if preset:
+                    flows = pd.read_csv(config.SAMPLE_FLOWS_PATH)
+                    row = flows[flows[config.LABEL_COLUMN] == preset].sample(1).iloc[0]
+                    feature_vector = row[predictor.feature_cols].to_numpy(dtype=float)
 
                 # Predict original
                 result = predictor.predict_single(feature_vector)
@@ -260,7 +273,7 @@ with tab1:
                         st.image(evasive_result["image"], caption="Evasive Image", width=150)
                         
                         if evasive_result['predicted_class'] == result['predicted_class']:
-                            st.success("✅ **AI Detected the Evasion!** Model robust against mutation.")
+                            st.success("✅ **Prediction unchanged.** The added noise did not fool the model.")
                         else:
                             st.error(f"❌ **Evasion Successful!** Attack misclassified as {evasive_result['predicted_class']}.")
 
@@ -268,7 +281,7 @@ with tab1:
                 st.session_state["prediction_history"].append({
                     "Class": result["predicted_class"],
                     "Confidence": f"{result['confidence']:.1%}",
-                    "Top Features": str({k: v for k, v in list(input_values.items())[:5] if v != 0}),
+                    "Input": f"{preset} sample" if preset else "Manual values",
                 })
 
             except Exception as e:

@@ -270,25 +270,13 @@ def generate_gradcam(model, img_array: np.ndarray, class_idx: int = None) -> np.
         # Get the base DenseNet model (first layer in Sequential)
         base_model = model.layers[0]
 
-        # Find the last convolutional layer
-        last_conv_layer = None
-        for layer in reversed(base_model.layers):
-            if isinstance(layer, tf.keras.layers.Conv2D):
-                last_conv_layer = layer
-                break
-
-        if last_conv_layer is None:
-            return (img_array[0] * 255).astype(np.uint8)
-
-        # Create gradient model
-        grad_model = tf.keras.Model(
-            inputs=model.input,
-            outputs=[last_conv_layer.output, model.output],
-        )
-
-        # Compute gradients
+        # Watch the final feature maps, then run the classification head on them
         with tf.GradientTape() as tape:
-            conv_outputs, predictions = grad_model(img_array)
+            conv_outputs = base_model(img_array, training=False)
+            tape.watch(conv_outputs)
+            predictions = conv_outputs
+            for layer in model.layers[1:]:
+                predictions = layer(predictions, training=False)
             if class_idx is None:
                 class_idx = tf.argmax(predictions[0])
             loss = predictions[:, class_idx]

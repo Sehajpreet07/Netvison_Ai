@@ -10,7 +10,8 @@ Handles:
 import os
 import numpy as np
 import pandas as pd
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import QuantileTransformer, MinMaxScaler
+from sklearn.pipeline import make_pipeline
 from sklearn.model_selection import train_test_split
 import joblib
 import sys
@@ -158,28 +159,37 @@ def preprocess_pipeline(df: pd.DataFrame, max_per_class: int = None) -> dict:
     """
     Full preprocessing pipeline.
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Cleaned DataFrame.
-    max_per_class : int, optional
-        Max samples per class for balancing.
+    Duplicate flows are removed and the split is made before the scaler is
+    fitted, so nothing from the test set reaches the training step.
 
     Returns
     -------
     dict with keys:
         X_train, X_test, y_train, y_test, scaler, feature_cols
     """
-    # Normalize
-    features, labels, scaler, feature_cols = normalize_features(df)
+    df = df.drop_duplicates().reset_index(drop=True)
+    feature_cols = [c for c in df.columns if c != config.LABEL_COLUMN]
+    df = df.drop_duplicates(subset=feature_cols, keep=False)
+    features = df[feature_cols].values.astype(np.float64)
+    labels = df[config.LABEL_COLUMN].values
 
-    # Balance
-    features_bal, labels_bal = balance_classes(features, labels, max_per_class)
+    features, labels = balance_classes(features, labels, max_per_class)
+    X_train, X_test, y_train, y_test = split_data(features, labels)
 
-    # Split
-    X_train, X_test, y_train, y_test = split_data(features_bal, labels_bal)
+    # Keep some untouched test flows for the prediction page
+    raw_test = pd.DataFrame(X_test, columns=feature_cols)
+    raw_test[config.LABEL_COLUMN] = y_test
+    raw_test.groupby(config.LABEL_COLUMN).head(20).to_csv(config.SAMPLE_FLOWS_PATH, index=False)
 
-    # Save artifacts
+    # Flow features are heavily skewed, so rank-based scaling keeps far more
+    # detail in the 0-255 pixel range than min-max scaling does.
+    scaler = make_pipeline(
+        QuantileTransformer(n_quantiles=500, random_state=config.RANDOM_STATE),
+        MinMaxScaler(feature_range=(0, 255)),
+    )
+    X_train = np.clip(scaler.fit_transform(X_train), 0, 255).astype(np.uint8)
+    X_test = np.clip(scaler.transform(X_test), 0, 255).astype(np.uint8)
+
     save_preprocessing_artifacts(scaler, feature_cols)
 
     return {

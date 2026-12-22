@@ -6,7 +6,7 @@ Handles:
   - Cleaning column names, handling encoding issues
   - Dropping identifier columns
   - Replacing inf/NaN values
-  - Consolidating labels to 8 categories
+  - Consolidating labels to 7 categories
   - Caching processed data
 """
 import os
@@ -82,7 +82,7 @@ def clean_data(df: pd.DataFrame) -> pd.DataFrame:
       2. Replace infinite values with NaN
       3. Drop rows with NaN (or fill with 0)
       4. Ensure all feature columns are numeric
-      5. Consolidate labels to 8 categories
+      5. Consolidate labels to 7 categories
 
     Parameters
     ----------

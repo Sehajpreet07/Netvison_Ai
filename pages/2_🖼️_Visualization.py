@@ -45,13 +45,13 @@ with st.expander("📖 How Flow-to-Image Conversion Works", expanded=False):
     st.markdown("""
     ### Conversion Algorithm
 
-    Each network flow in the CICIDS2017 dataset has **78 numerical features** (packet lengths, durations, flag counts, etc.).
+    Each network flow in the CICIDS2017 dataset has **up to 78 numerical features** (packet lengths, durations, flag counts, etc.).
     To feed this data into DenseNet121 (a CNN designed for images), we convert each flow into an RGB image:
 
     | Step | Description |
     |------|-------------|
-    | **1. Normalize** | Scale all 78 features to the range [0, 255] using MinMax normalization |
-    | **2. Pad** | Pad the 78-value vector to 81 values (9×9 grid requires 81 pixels) |
+    | **1. Normalize** | Scale each feature to [0, 255] by its rank in the training data |
+    | **2. Pad** | Pad the feature vector to 81 values (9×9 grid requires 81 pixels) |
     | **3. Split Channels** | Divide 81 values into 3 groups of 27 → Red, Green, Blue channels |
     | **4. Reshape** | Reshape each 27-value group into a partial 9×9 grid |
     | **5. Stack** | Stack R, G, B channels → 9×9×3 RGB image |

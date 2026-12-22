@@ -2,7 +2,7 @@
 
 DenseNet-Based Network Attack Visualization and Classification Platform
 
-NetVision AI is a deep learning based network intrusion detection project that uses the CICIDS2017 dataset. The project converts network flow features into images and uses DenseNet121 transfer learning to classify network traffic into 8 different categories.
+NetVision AI is a deep learning based network intrusion detection project that uses the CICIDS2017 dataset. The project converts network flow features into images and uses DenseNet121 transfer learning to classify network traffic into 7 different categories.
 
 The project also includes a Streamlit dashboard for dataset exploration, image visualization, model training, evaluation and prediction.
 
@@ -12,7 +12,7 @@ The main steps of the project are:
 
 1. Load the CICIDS2017 dataset
 2. Clean and preprocess the network flow data
-3. Normalize the 78 numerical features
+3. Scale each numerical feature to 0-255
 4. Convert the features into image representations
 5. Resize the images to 224 x 224
 6. Train a DenseNet121 model
@@ -26,13 +26,14 @@ The project uses the CICIDS2017 dataset from the Canadian Institute for Cybersec
 
 The dataset contains more than 2.8 million network flow records and 78 numerical features generated using CICFlowMeter.
 
-The original attack labels are grouped into 8 categories.
+The included model is trained on a public 56,661-flow sample of CICIDS2017 from the
+[Western OC2 Lab](https://github.com/Western-OC2-Lab/Intrusion-Detection-System-Using-Machine-Learning).
+That sample does not separate DDoS from DoS, so the labels are grouped into 7 categories.
 
 | Category     | Attacks                                              |
 | ------------ | ---------------------------------------------------- |
 | Benign       | Normal traffic                                       |
-| DoS          | Hulk, GoldenEye, Slowloris, Slowhttptest, Heartbleed |
-| DDoS         | Distributed Denial of Service                        |
+| DoS          | DoS and DDoS attacks                                 |
 | PortScan     | Network port scanning                                |
 | Brute Force  | FTP-Patator, SSH-Patator                             |
 | Web Attack   | SQL Injection, XSS, Web Brute Force                  |
@@ -41,14 +42,14 @@ The original attack labels are grouped into 8 categories.
 
 ## Flow to Image Conversion
 
-The 78 network flow features are first cleaned and normalized.
+The flow features are first cleaned, and columns that never change are dropped. The sample leaves 69 features. Each is scaled by its rank in the training data.
 
-Since 78 values cannot directly form a 9 x 9 representation, 3 additional values are added to make 81 values.
+The vector is padded with zeros to 81 values so that it fits a 9 x 9 grid.
 
 The conversion process is:
 
 ```text
-78 Features
+69 Features
      ↓
 Padding
      ↓
@@ -90,12 +91,12 @@ Dense Layer (128)
         ↓
 Dropout (0.3)
         ↓
-Dense Layer (8)
+Dense Layer (7)
         ↓
 Softmax
 ```
 
-The final layer contains 8 output classes corresponding to the 8 traffic categories.
+The final layer contains 7 output classes corresponding to the 7 traffic categories.
 
 ## Technologies Used
 
@@ -139,6 +140,7 @@ Netvison_Ai/
 │
 ├── scripts/
 │   ├── download_dataset.py
+│   ├── train_model.py
 │   └── prepare_images.py
 │
 ├── data/
@@ -154,7 +156,7 @@ Netvison_Ai/
 Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/Netvison_Ai.git
+git clone https://github.com/Sehajpreet07/Netvison_Ai.git
 cd Netvison_Ai
 ```
 
@@ -232,6 +234,29 @@ The dashboard contains the following pages:
 * Evaluation
 * Prediction
 
+## Train From the Command Line
+
+```bash
+python scripts/train_model.py path/to/CICIDS2017_sample.csv
+```
+
+## REST API and React Dashboard
+
+```bash
+pip install -r backend/requirements.txt
+python -m uvicorn backend.main:app --port 8000
+cd frontend && npm install && npm run dev
+```
+
+`/api/predict` and `/api/predict/upload` use the trained model. The live traffic
+charts and the attack map show simulated data.
+
+## Results
+
+Scores on flows kept out of training are saved in `models/test_metrics.json` each time
+the model is trained. Infiltration has only 36 flows in the sample, so its score is not
+reliable. The Evaluation page uses a smaller set of test images, so its numbers differ slightly.
+
 ## Model Evaluation
 
 The project can be used to evaluate the trained model using:
@@ -252,7 +277,6 @@ The prediction page can be used to classify network traffic into one of the foll
 ```text
 Benign
 DoS
-DDoS
 PortScan
 Brute Force
 Web Attack
@@ -272,7 +296,6 @@ Some possible improvements are:
 
 * Real-time network traffic detection
 * Real-time alerts
-* REST API for predictions
 * Docker deployment
 * Cloud deployment
 * Support for additional IDS datasets
