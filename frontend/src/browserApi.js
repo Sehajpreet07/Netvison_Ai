@@ -2,9 +2,8 @@
 // same trained DenseNet121, exported to ONNX and run here in the browser.
 import * as ort from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
-import { BASE } from './api';
+import { BASE, setModelProgress } from './api';
 
-ort.env.wasm.wasmPaths = { wasm: wasmUrl };
 ort.env.wasm.numThreads = 1; // GitHub Pages can't send the headers threads need
 
 const GRID = 9;
@@ -33,12 +32,72 @@ function file(path) {
 
 /* ---------- model ---------- */
 
+const MODEL_URL = `${BASE}/model/model.onnx`;
+
+let downloading = null;
 let loading = null;
 let engine = null;
 
+const WASM_BYTES = 14.9e6; // about, for the progress figure only
+
+// Files are kept in the browser, so each is downloaded only once
+async function download(url, size, onProgress) {
+  const store = await caches.open('netvision').catch(() => null);
+  const saved = await store?.match(url);
+  if (saved) {
+    const bytes = await saved.arrayBuffer();
+    if (!size || bytes.byteLength === size) return bytes;
+  }
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load ${url}`);
+  const parts = [];
+  let received = 0;
+  const reader = response.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    received += value.length;
+    onProgress(received);
+  }
+  const blob = new Blob(parts);
+  if (size && blob.size !== size) throw new Error('The model download was cut off');
+  await store?.put(url, new Response(blob, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(() => {});
+  return blob.arrayBuffer();
+}
+
+async function fetchModel() {
+  const { model_bytes: size } = await file('/model/scaler.json');
+  const received = { model: 0, wasm: 0 };
+  const track = (key) => (bytes) => {
+    received[key] = bytes;
+    setModelProgress(Math.min(99, Math.floor(((received.model + received.wasm) / (size + WASM_BYTES)) * 100)));
+  };
+  const [model, wasm] = await Promise.all([
+    download(MODEL_URL, size, track('model')),
+    download(wasmUrl, null, track('wasm')),
+  ]);
+  ort.env.wasm.wasmBinary = wasm;
+  return new Uint8Array(model);
+}
+
+function downloadModel() {
+  downloading ??= fetchModel().catch((err) => {
+    downloading = null;
+    throw err;
+  });
+  return downloading;
+}
+
+const warn = (err) => console.error('Model error:', err);
+
 function loadEngine() {
-  loading ??= Promise.all([file('/model/scaler.json'), ort.InferenceSession.create(`${BASE}/model/model.onnx`)])
-    .then(([scaler, session]) => (engine = { ...scaler, session }))
+  loading ??= Promise.all([file('/model/scaler.json'), downloadModel().then((bytes) => ort.InferenceSession.create(bytes))])
+    .then(([scaler, session]) => {
+      setModelProgress(100);
+      engine = { ...scaler, session };
+      return engine;
+    })
     .catch((err) => {
       loading = null;
       throw err;
@@ -190,7 +249,7 @@ let feedBusy = false;
 // Country and IP are simulated; every row is a real test flow classified now
 async function attacksLive() {
   if (!engine) {
-    loadEngine().catch((err) => console.error('Model error:', err));
+    loadEngine().catch(warn);
     return [];
   }
   if (feedBusy) return [];
@@ -283,8 +342,9 @@ export function get(path) {
   if (path === '/api/attack-distribution') return attackDistribution();
   if (path === '/api/stats') return stats();
   if (path === '/api/attacks-live') return attacksLive();
-  // The visitor is about to need the model, so start loading it
-  if (path === '/api/demo-flows') loadEngine().catch((err) => console.error('Model error:', err));
+  // Get the model early: download it on the home page, start it on Demo and Predict
+  if (path === '/api/analytics/overview') downloadModel().catch(warn);
+  if (path === '/api/demo-flows') loadEngine().catch(warn);
   return file(`${path}.json`);
 }
 

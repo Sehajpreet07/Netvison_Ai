@@ -2,6 +2,8 @@
 // and the API share http://localhost:8000; in dev mode Vite runs on 5173.
 // The GitHub Pages build (vite.config.js) has no server: the same calls
 // go to browserApi.js, which runs the trained model in the browser.
+import { useSyncExternalStore } from 'react';
+
 export const STATIC = import.meta.env.VITE_STATIC === '1';
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const API = STATIC ? BASE : `http://${window.location.hostname}:8000`;
@@ -9,6 +11,22 @@ export const API = STATIC ? BASE : `http://${window.location.hostname}:8000`;
 // Link to the JSON behind an endpoint
 export const endpointUrl = (path) => (STATIC ? `${BASE}${path}.json` : API + path);
 export const demoCsvUrl = STATIC ? `${BASE}/api/netvision_test_flows.csv` : `${API}/api/demo-csv`;
+
+// How much of the model has been downloaded, in percent (GitHub Pages build only)
+let modelProgress = STATIC ? 0 : 100;
+const listeners = new Set();
+export function setModelProgress(percent) {
+  modelProgress = percent;
+  listeners.forEach((notify) => notify());
+}
+export const useModelProgress = () =>
+  useSyncExternalStore(
+    (notify) => {
+      listeners.add(notify);
+      return () => listeners.delete(notify);
+    },
+    () => modelProgress,
+  );
 
 const browserApi = () => import('./browserApi');
 
