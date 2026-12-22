@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { CLASS_COLOR, PALETTE, CLASSES } from '../ui/classes';
 import ProbBars from '../ui/ProbBars';
-import { STATIC, demoCsvUrl, getJSON, postJSON, uploadCSV } from '../api';
+import { STATIC, demoCsvUrl, getJSON, postJSON, uploadCSV, useModelProgress } from '../api';
 
 const FEATURE_NAMES = [
   "Fwd Packet Length Max", "Avg Fwd Segment Size", "Subflow Fwd Bytes",
@@ -30,6 +30,7 @@ export default function Predictor() {
   const [actual, setActual] = useState(null);
   const [demo, setDemo] = useState([]);
   const [predicting, setPredicting] = useState(false);
+  const loaded = useModelProgress();
   const [error, setError] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [runId, setRunId] = useState(0);
@@ -206,7 +207,7 @@ export default function Predictor() {
                   <ChevronDown className={`w-4 h-4 transition-transform ${showAll ? 'rotate-180' : ''}`} />
                   {showAll ? `Show the 15 key features only` : `Show all ${allFeatures.length || 77} features`}
                 </button>
-                <button type="submit" disabled={predicting} className="btn-primary px-9">{predicting ? 'Running DenseNet121…' : 'Predict attack'}</button>
+                <button type="submit" disabled={predicting} className="btn-primary px-9">{!predicting ? 'Predict attack' : loaded < 100 ? `Loading model ${loaded}%` : 'Running DenseNet121…'}</button>
               </div>
             </form>
 

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Pause, ChevronLeft, ChevronRight, RotateCcw, Shuffle, ShieldAlert, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
 import { CLASSES, CLASS_COLOR } from '../ui/classes';
 import ProbBars from '../ui/ProbBars';
-import { STATIC, getJSON, postJSON } from '../api';
+import { STATIC, getJSON, postJSON, useModelProgress } from '../api';
 
 const STEPS = [
   { title: 'A real network flow', say: 'This is one flow from the CIC-IDS2017 test set. CICFlowMeter measured 77 numbers for it: durations, packet sizes, flag counts. The model never saw this flow while training.' },
@@ -38,6 +38,7 @@ export default function Demo() {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState(null);
+  const loaded = useModelProgress();
   const timer = useRef(null);
 
   useEffect(() => {
@@ -106,7 +107,7 @@ export default function Demo() {
               </div>
             ))}
           </div>
-          <p className="text-muted">{flow ? 'Running the model…' : 'Select Start demo, or pick a traffic class above.'}</p>
+          <p className="text-muted">{flow ? (loaded < 100 ? `Loading the model, ${loaded}%` : 'Running the model…') : 'Select Start demo, or pick a traffic class above.'}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6">

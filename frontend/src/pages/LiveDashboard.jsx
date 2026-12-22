@@ -4,7 +4,7 @@ import { Activity, ShieldAlert, Network, Server, Globe2, MapPin } from 'lucide-r
 import { motion, AnimatePresence } from 'framer-motion';
 import { ComposableMap, Geographies, Geography, Marker } from "react-simple-maps";
 import { CLASS_COLOR, PALETTE } from '../ui/classes';
-import { BASE, STATIC, getJSON } from '../api';
+import { BASE, STATIC, getJSON, useModelProgress } from '../api';
 
 // World map shipped with the app (from world-atlas@2.0.2) so it also works offline.
 const geoUrl = `${BASE}/countries-110m.json`;
@@ -40,6 +40,7 @@ export default function LiveDashboard() {
   const [stats, setStats] = useState({});
   const [attacks, setAttacks] = useState([]);
   const [online, setOnline] = useState(true);
+  const loaded = useModelProgress();
   const [seen, setSeen] = useState({ total: 0, correct: 0, counts: {} });
 
   useEffect(() => {
@@ -92,7 +93,7 @@ export default function LiveDashboard() {
         <div className="flex flex-wrap gap-2 text-xs">
           <span className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${online ? 'border-chan-g/40 text-chan-g bg-chan-g/10' : 'border-chan-r/40 text-chan-r bg-chan-r/10'}`}>
             <span className={`w-2 h-2 rounded-full ${online ? 'bg-chan-g animate-pulse' : 'bg-chan-r'}`} />
-            {online ? (STATIC ? 'Model runs in your browser' : 'Backend connected') : 'Backend offline: start the FastAPI server on port 8000'}
+            {online ? (!STATIC ? 'Backend connected' : loaded < 100 ? `Loading model ${loaded}%` : 'Model runs in your browser') : 'Backend offline: start the FastAPI server on port 8000'}
           </span>
           <span className="px-3 py-1.5 rounded-full border border-line text-muted">Traffic counters and GeoIP are simulated; feed rows are real test flows classified live</span>
         </div>
